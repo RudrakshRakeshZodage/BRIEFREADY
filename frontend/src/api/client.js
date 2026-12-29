@@ -47,10 +47,28 @@ export function checkHealth() {
   return request('/api/health');
 }
 
-export function analyzeRequest(rawText, saveToHistory = true) {
+export function analyzeRequest(
+  rawText,
+  { saveToHistory = true, redactPii = true, bypassCache = false } = {}
+) {
   return request('/api/analyze', {
     method: 'POST',
-    body: JSON.stringify({ raw_text: rawText, save_to_history: saveToHistory }),
+    body: JSON.stringify({
+      raw_text: rawText,
+      save_to_history: saveToHistory,
+      redact_pii: redactPii,
+      bypass_cache: bypassCache,
+    }),
+  });
+}
+
+export function submitFollowUp(analysisId, replyText, redactPii = true) {
+  return request(`/api/analyses/${encodeURIComponent(analysisId)}/follow-up`, {
+    method: 'POST',
+    body: JSON.stringify({
+      reply_text: replyText,
+      redact_pii: redactPii,
+    }),
   });
 }
 

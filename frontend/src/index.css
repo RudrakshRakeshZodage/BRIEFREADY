@@ -21,3 +21,16 @@
 .evidence-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-full {
+    border: none !important;
+    box-shadow: none !important;
+  }
+}

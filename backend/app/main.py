@@ -2,11 +2,12 @@
 
 from contextlib import asynccontextmanager
 import logging
-from typing import Dict, List
+from typing import List
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from app.analyzer import ScopingOrchestrator, utc_now_iso
 from app.config import Settings, get_settings
@@ -23,6 +24,7 @@ from app.models import (
     AnalyzeRequest,
     ClarificationQuestion,
     DeliverableItem,
+    FollowUpRequest,
     HealthResponse,
     ProjectBrief,
     UpdateBriefRequest,
@@ -37,12 +39,8 @@ from app.sanitizer import InputValidationError
 from app.verifier import compute_verification_summary
 
 
-# Keep logging minimal and privacy-safe: never log raw client text or API keys.
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("briefready")
-
-
-from pydantic import BaseModel
 
 
 class RequirementUpdateResponse(BaseModel):
@@ -50,6 +48,13 @@ class RequirementUpdateResponse(BaseModel):
 
     requirement: VerifiedRequirement
     verification_summary: VerificationSummary
+
+
+class DeleteResponse(BaseModel):
+    """Typed response returned when a saved session is deleted."""
+
+    deleted: bool
+    id: str
 
 
 def create_app(
@@ -157,15 +162,57 @@ def create_app(
             result = orch.run_analysis(
                 raw_text=payload.raw_text,
                 save_to_history=payload.save_to_history,
+                redact_pii=payload.redact_pii,
+                bypass_cache=payload.bypass_cache,
             )
             logger.info(
-                "Analysis completed: id=%s model=%s fallback=%s latency_ms=%s chars=%s saved=%s",
+                "Analysis completed: id=%s v=%s model=%s cached=%s latency_ms=%s chars=%s",
                 result.id,
+                result.version,
                 result.meta.model_used,
-                result.meta.fallback_used,
+                result.meta.cached,
                 result.meta.latency_ms,
                 result.meta.char_count,
-                result.meta.saved_to_db,
+            )
+            return result
+        except InputValidationError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+        except GroqConfigError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+        except GroqRateLimitError as exc:
+            raise HTTPException(
+                status_code=429,
+                detail=exc.message,
+                headers={"Retry-After": str(exc.retry_after)},
+            ) from exc
+        except GroqServiceError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+    @app.post(
+        "/api/analyses/{analysis_id}/follow-up",
+        response_model=AnalysisResult,
+        tags=["Scoping Analysis"],
+        dependencies=[Depends(enforce_rate_limit)],
+    )
+    def analyze_followup_reply(
+        analysis_id: str,
+        payload: FollowUpRequest,
+        orch: ScopingOrchestrator = Depends(get_orchestrator),
+    ) -> AnalysisResult:
+        try:
+            result = orch.run_followup(
+                analysis_id=analysis_id,
+                reply_text=payload.reply_text,
+                redact_pii=payload.redact_pii,
+            )
+            if result is None:
+                raise HTTPException(status_code=404, detail="Scoping session not found.")
+            logger.info(
+                "Follow-up resolved: id=%s v=%s model=%s latency_ms=%s",
+                result.id,
+                result.version,
+                result.meta.model_used,
+                result.meta.latency_ms,
             )
             return result
         except InputValidationError as exc:
@@ -280,15 +327,15 @@ def create_app(
             raise HTTPException(status_code=404, detail="Question or scoping session not found.")
         return updated
 
-    @app.delete("/api/analyses/{analysis_id}", tags=["SQLite Workspace"])
+    @app.delete("/api/analyses/{analysis_id}", response_model=DeleteResponse, tags=["SQLite Workspace"])
     def delete_saved_analysis(
         analysis_id: str,
         repo: SQLiteRepository = Depends(get_repo),
-    ) -> Dict[str, object]:
+    ) -> DeleteResponse:
         deleted = repo.delete_analysis(analysis_id)
         if not deleted:
             raise HTTPException(status_code=404, detail="Scoping session not found.")
-        return {"deleted": True, "id": analysis_id}
+        return DeleteResponse(deleted=True, id=analysis_id)
 
     return app
 

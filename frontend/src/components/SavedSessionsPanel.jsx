@@ -62,7 +62,14 @@ export default function SavedSessionsPanel({
                       onClick={() => onSelectSession(item.id)}
                       className="flex-1 text-left"
                     >
-                      <h3 className="text-sm font-semibold text-slate-900">{item.title}</h3>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-sm font-semibold text-slate-900">{item.title}</h3>
+                        {item.version > 1 && (
+                          <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-800">
+                            v{item.version}
+                          </span>
+                        )}
+                      </div>
                       <p className="mt-1 line-clamp-2 text-xs text-slate-600">{item.snippet}</p>
                     </button>
                     <button
@@ -86,6 +93,11 @@ export default function SavedSessionsPanel({
                       <span className="rounded bg-rose-50 px-1.5 py-0.5 text-rose-800">
                         {item.missing_count} MISSING
                       </span>
+                      {item.risk_count > 0 && (
+                        <span className="rounded bg-rose-100 px-1.5 py-0.5 text-rose-900">
+                          {item.risk_count} RISK
+                        </span>
+                      )}
                     </div>
                     <span className="inline-flex items-center gap-1 text-slate-400">
                       <Clock className="h-3 w-3" aria-hidden="true" />

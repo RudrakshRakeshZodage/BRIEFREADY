@@ -1,4 +1,4 @@
-"""Pydantic v2 schemas for API requests, AI structured outputs, verification, and SQLite records."""
+"""Pydantic v2 schemas for API requests, AI structured outputs, verification, risk radar, and SQLite records."""
 
 from typing import List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
@@ -18,6 +18,14 @@ RequirementCategory = Literal[
     "other",
 ]
 QuestionPriority = Literal["CRITICAL", "HIGH", "MEDIUM"]
+RiskSeverity = Literal["CRITICAL", "HIGH", "MEDIUM"]
+RiskCategory = Literal[
+    "budget_mismatch",
+    "timeline_mismatch",
+    "contradiction",
+    "feasibility",
+    "compliance",
+]
 MatchType = Literal["exact", "normalized", "not_found", "not_applicable"]
 VerificationStatus = Literal[
     "VERIFIED",
@@ -89,6 +97,19 @@ class AIClarificationQuestion(BaseModel):
     why_it_matters: str
 
 
+class AIScopeRiskAlert(BaseModel):
+    """Potential scope contradiction or feasibility mismatch spotted by Groq."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    severity: RiskSeverity
+    category: RiskCategory
+    title: str
+    description: str
+    evidence_quotes: List[str]
+    recommendation: str
+
+
 class AIAnalysisPayload(BaseModel):
     """Top-level structured output payload enforced via Groq strict JSON schema."""
 
@@ -99,6 +120,24 @@ class AIAnalysisPayload(BaseModel):
     brief: AIProjectBrief
     deliverables: List[AIDeliverableItem]
     clarification_questions: List[AIClarificationQuestion]
+    risk_alerts: List[AIScopeRiskAlert]
+
+
+class AIReplyResolutionPayload(BaseModel):
+    """Structured follow-up resolution payload extracted from a client's reply message."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    summary_note: str
+    new_requirements: List[AIExtractedRequirement]
+    updated_timeline: str
+    updated_budget: str
+    added_responsibilities: List[str]
+    added_technical_constraints: List[str]
+    added_acceptance_criteria: List[str]
+    new_deliverables: List[AIDeliverableItem]
+    resolved_question_keywords: List[str]
+    remaining_questions: List[AIClarificationQuestion]
 
 
 # --- Public API Request / Response Models ---
@@ -111,6 +150,24 @@ class AnalyzeRequest(BaseModel):
     save_to_history: bool = Field(
         default=True,
         description="Whether to persist this scoping session in local SQLite storage.",
+    )
+    redact_pii: bool = Field(
+        default=True,
+        description="Mask emails, phone numbers, and secrets before transmitting text to Groq.",
+    )
+    bypass_cache: bool = Field(
+        default=False,
+        description="Skip SQLite hash cache and force a fresh Groq API analysis.",
+    )
+
+
+class FollowUpRequest(BaseModel):
+    """Input payload for POST /api/analyses/{id}/follow-up."""
+
+    reply_text: str = Field(..., description="Follow-up reply received from the client.")
+    redact_pii: bool = Field(
+        default=True,
+        description="Mask emails, phone numbers, and secrets before transmitting reply to Groq.",
     )
 
 
@@ -134,6 +191,42 @@ class VerifiedRequirement(BaseModel):
     rationale: str
     uncertainty_reason: str = ""
     review_note: str = ""
+    source_version: int = 1
+
+
+class ScopeRiskAlert(BaseModel):
+    """Verified contradiction, budget/timeline mismatch, or feasibility alert."""
+
+    id: str
+    severity: RiskSeverity
+    category: RiskCategory
+    title: str
+    description: str
+    evidence_quotes: List[str] = Field(default_factory=list)
+    recommendation: str
+    source: Literal["deterministic", "ai_verified"] = "deterministic"
+
+
+class RevisionSnapshot(BaseModel):
+    """Tracks evolution from initial request (v1) through follow-up client replies (v2+)."""
+
+    version: int
+    created_at: str
+    source_type: Literal["initial", "client_reply"]
+    source_excerpt: str
+    coverage_pct: int
+    confirmed_count: int
+    unclear_count: int
+    missing_count: int
+    summary_delta: str
+
+
+class PIIRedactionSummary(BaseModel):
+    """Summary of PII placeholders masked before calling Groq."""
+
+    redacted_before_ai: bool = False
+    items_masked: int = 0
+    masked_types: List[str] = Field(default_factory=list)
 
 
 class ProjectBrief(BaseModel):
@@ -199,7 +292,9 @@ class AnalysisMeta(BaseModel):
     latency_ms: int
     char_count: int
     saved_to_db: bool = True
+    cached: bool = False
     pii_hints: List[str] = Field(default_factory=list)
+    pii_redaction: PIIRedactionSummary = Field(default_factory=PIIRedactionSummary)
     disclosure: str = (
         "Client text was processed via the Groq API and is not stored permanently by BriefReady "
         "unless saved to your local SQLite workspace."
@@ -210,15 +305,18 @@ class AnalysisResult(BaseModel):
     """Complete verified analysis returned by POST /api/analyze and GET /api/analyses/{id}."""
 
     id: str
+    version: int = 1
     title: str
     raw_text: str
     created_at: str
     updated_at: str
     requirements: List[VerifiedRequirement]
     verification_summary: VerificationSummary
+    risk_alerts: List[ScopeRiskAlert] = Field(default_factory=list)
     brief: ProjectBrief
     deliverables: List[DeliverableItem]
     clarification_questions: List[ClarificationQuestion]
+    revisions: List[RevisionSnapshot] = Field(default_factory=list)
     meta: AnalysisMeta
 
 
@@ -226,6 +324,7 @@ class AnalysisListItem(BaseModel):
     """Lightweight summary row for saved SQLite scoping sessions."""
 
     id: str
+    version: int = 1
     title: str
     snippet: str
     char_count: int
@@ -233,6 +332,7 @@ class AnalysisListItem(BaseModel):
     unclear_count: int
     missing_count: int
     flagged_count: int
+    risk_count: int = 0
     model_used: str
     created_at: str
     updated_at: str

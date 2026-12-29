@@ -1,10 +1,10 @@
-"""Groq API client with strict JSON structured outputs, timeouts, 429 handling, and model fallback."""
+"""Groq API client with strict JSON structured outputs, timeouts, 429 handling, and follow-up resolution."""
 
 from dataclasses import dataclass
 import json
 import re
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Type, TypeVar
 
 from groq import (
     APIConnectionError,
@@ -15,10 +15,18 @@ from groq import (
     Groq,
     RateLimitError,
 )
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from app.config import Settings
-from app.models import AIAnalysisPayload
+from app.models import (
+    AIAnalysisPayload,
+    AIReplyResolutionPayload,
+    ClarificationQuestion,
+    ProjectBrief,
+)
+
+
+TModel = TypeVar("TModel", bound=BaseModel)
 
 
 SYSTEM_PROMPT = """You are BriefReady, an Evidence-Backed Project Scoping Extractor for freelancers and small dev teams.
@@ -34,7 +42,18 @@ Output rules:
 - Never copy vague items ("modern design", "ASAP launch") as CONFIRMED; classify them as UNCLEAR.
 - In `brief`, use ONLY CONFIRMED facts. For `timeline` and `budget`, write "To be confirmed" unless an explicit confirmed value exists. For list fields (`confirmed_scope`, `features`, `deliverables`, `responsibilities`, `technical_constraints`, `acceptance_criteria`), return ["To be confirmed"] whenever no confirmed items exist in that category.
 - In `deliverables`, include every concrete confirmed deliverable, page, or module explicitly requested in the text (each backed by its exact verbatim `evidence_quote`). Never convert UNCLEAR or MISSING items into deliverables.
-- In `clarification_questions`, generate actionable questions ordered by risk (CRITICAL, HIGH, MEDIUM) directly tied to the UNCLEAR and MISSING items."""
+- In `clarification_questions`, generate actionable questions ordered by risk (CRITICAL, HIGH, MEDIUM) directly tied to the UNCLEAR and MISSING items.
+- In `risk_alerts`, flag any genuine contradictions or unrealistic budget/timeline/scope mismatches backed by exact `evidence_quotes` (return [] if none)."""
+
+FOLLOWUP_SYSTEM_PROMPT = """You are BriefReady Follow-Up Resolver.
+Given an existing Project Brief, open client questions, and a new client reply message, extract ONLY the newly clarified facts from the client reply.
+
+Rules:
+- Every CONFIRMED or UNCLEAR item in `new_requirements` and every item in `new_deliverables` MUST cite an exact verbatim substring copied character-for-character from the NEW client reply in `evidence_quote`.
+- Populate `updated_timeline` or `updated_budget` ONLY if the reply gives a concrete date/duration or concrete monetary figure; otherwise return "To be confirmed".
+- Only populate `added_responsibilities`, `added_technical_constraints`, `added_acceptance_criteria` if explicitly confirmed in the reply (otherwise []).
+- In `resolved_question_keywords`, return short lowercase keywords (e.g., ["deadline", "budget", "content"]) identifying which open questions this reply clearly answered.
+- In `remaining_questions`, list only genuinely new follow-up questions raised by ambiguity in the reply (return [] if none)."""
 
 
 def _inline_and_strictify_schema(schema: Dict[str, Any]) -> Dict[str, Any]:
@@ -79,6 +98,9 @@ def _inline_and_strictify_schema(schema: Dict[str, Any]) -> Dict[str, Any]:
 GROQ_ANALYSIS_JSON_SCHEMA = _inline_and_strictify_schema(
     AIAnalysisPayload.model_json_schema()
 )
+GROQ_FOLLOWUP_JSON_SCHEMA = _inline_and_strictify_schema(
+    AIReplyResolutionPayload.model_json_schema()
+)
 
 
 class GroqServiceError(Exception):
@@ -115,6 +137,16 @@ class GroqExecutionResult:
     latency_ms: int
 
 
+@dataclass
+class GroqFollowUpExecutionResult:
+    """Validated AI follow-up payload plus execution telemetry."""
+
+    payload: AIReplyResolutionPayload
+    model_used: str
+    fallback_used: bool
+    latency_ms: int
+
+
 class GroqAnalyzerClient:
     """Client calling Groq Chat Completions with strict json_schema and graceful fallback."""
 
@@ -134,10 +166,88 @@ class GroqAnalyzerClient:
         )
 
     def analyze_request(self, sanitized_text: str) -> GroqExecutionResult:
-        """
-        Call primary GPT-OSS model and fall back to secondary GPT-OSS model only if
-        primary fails transiently, hits per-model rate limit, or returns malformed JSON.
-        """
+        """Analyze an initial client request using primary + fallback GPT-OSS models."""
+        user_msg = (
+            "Analyze the following raw client request and return JSON matching the schema.\n\n"
+            "--- CLIENT REQUEST START ---\n"
+            f"{sanitized_text}\n"
+            "--- CLIENT REQUEST END ---"
+        )
+        json_hint = (
+            "Return valid JSON ONLY with keys: project_title (string), "
+            "requirements (array of {title, category, classification, evidence_quote, rationale, uncertainty_reason}), "
+            "brief ({project_overview, confirmed_scope, features, deliverables, timeline, budget, responsibilities, technical_constraints, acceptance_criteria}), "
+            "deliverables (array of {title, evidence_quote}), "
+            "clarification_questions (array of {priority, question, linked_gap, why_it_matters}), "
+            "risk_alerts (array of {severity, category, title, description, evidence_quotes, recommendation})."
+        )
+        payload, model_used, fallback_used, latency_ms = self._execute_structured_call(
+            system_prompt=SYSTEM_PROMPT,
+            user_prompt=user_msg,
+            schema_name="briefready_scoping_analysis",
+            json_schema=GROQ_ANALYSIS_JSON_SCHEMA,
+            json_fallback_hint=json_hint,
+            model_cls=AIAnalysisPayload,
+        )
+        return GroqExecutionResult(
+            payload=payload,
+            model_used=model_used,
+            fallback_used=fallback_used,
+            latency_ms=latency_ms,
+        )
+
+    def analyze_followup_reply(
+        self,
+        existing_brief: ProjectBrief,
+        open_questions: List[ClarificationQuestion],
+        reply_text: str,
+    ) -> GroqFollowUpExecutionResult:
+        """Extract newly confirmed scope and resolved gaps from a follow-up client reply."""
+        q_lines = "\n".join(
+            f"- [{q.priority}] {q.question} (Gap: {q.linked_gap})"
+            for q in open_questions
+            if not q.resolved
+        ) or "- None"
+        user_msg = (
+            f"Existing Brief Summary:\n"
+            f"- Overview: {existing_brief.project_overview}\n"
+            f"- Timeline: {existing_brief.timeline}\n"
+            f"- Budget: {existing_brief.budget}\n\n"
+            f"Open Clarification Questions:\n{q_lines}\n\n"
+            "--- CLIENT FOLLOW-UP REPLY START ---\n"
+            f"{reply_text}\n"
+            "--- CLIENT FOLLOW-UP REPLY END ---"
+        )
+        json_hint = (
+            "Return valid JSON ONLY with keys: summary_note, new_requirements, updated_timeline, "
+            "updated_budget, added_responsibilities, added_technical_constraints, "
+            "added_acceptance_criteria, new_deliverables, resolved_question_keywords, remaining_questions."
+        )
+        payload, model_used, fallback_used, latency_ms = self._execute_structured_call(
+            system_prompt=FOLLOWUP_SYSTEM_PROMPT,
+            user_prompt=user_msg,
+            schema_name="briefready_followup_resolution",
+            json_schema=GROQ_FOLLOWUP_JSON_SCHEMA,
+            json_fallback_hint=json_hint,
+            model_cls=AIReplyResolutionPayload,
+        )
+        return GroqFollowUpExecutionResult(
+            payload=payload,
+            model_used=model_used,
+            fallback_used=fallback_used,
+            latency_ms=latency_ms,
+        )
+
+    def _execute_structured_call(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        schema_name: str,
+        json_schema: Dict[str, Any],
+        json_fallback_hint: str,
+        model_cls: Type[TModel],
+    ) -> tuple[TModel, str, bool, int]:
         client = self._get_client()
         models_to_try = [self.settings.groq_primary_model]
         if (
@@ -152,15 +262,18 @@ class GroqAnalyzerClient:
         for idx, model_name in enumerate(models_to_try):
             fallback_used = idx > 0
             try:
-                raw_content = self._call_model(client, model_name, sanitized_text)
-                payload = self._parse_payload(raw_content)
-                elapsed_ms = int((time.perf_counter() - started) * 1000)
-                return GroqExecutionResult(
-                    payload=payload,
-                    model_used=model_name,
-                    fallback_used=fallback_used,
-                    latency_ms=elapsed_ms,
+                raw_content = self._call_model(
+                    client,
+                    model_name,
+                    system_prompt,
+                    user_prompt,
+                    schema_name,
+                    json_schema,
+                    json_fallback_hint,
                 )
+                payload = self._parse_payload(raw_content, model_cls)
+                elapsed_ms = int((time.perf_counter() - started) * 1000)
+                return payload, model_name, fallback_used, elapsed_ms
             except GroqConfigError:
                 raise
             except GroqRateLimitError as exc:
@@ -174,32 +287,28 @@ class GroqAnalyzerClient:
             raise last_error
         raise GroqServiceError("AI analysis failed unexpectedly.", status_code=502)
 
-    def _call_model(self, client: Any, model_name: str, sanitized_text: str) -> str:
+    def _call_model(
+        self,
+        client: Any,
+        model_name: str,
+        system_prompt: str,
+        user_prompt: str,
+        schema_name: str,
+        json_schema: Dict[str, Any],
+        json_fallback_hint: str,
+    ) -> str:
         """
         Execute Groq chat completion with strict JSON schema, retrying stochastic
         json_validate_failed errors and falling back to json_object mode if needed.
         """
-        base_messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {
-                "role": "user",
-                "content": (
-                    "Analyze the following raw client request and return JSON matching the schema.\n\n"
-                    "--- CLIENT REQUEST START ---\n"
-                    f"{sanitized_text}\n"
-                    "--- CLIENT REQUEST END ---"
-                ),
-            },
-        ]
-
         attempts = [
             {
                 "response_format": {
                     "type": "json_schema",
                     "json_schema": {
-                        "name": "briefready_scoping_analysis",
+                        "name": schema_name,
                         "strict": True,
-                        "schema": GROQ_ANALYSIS_JSON_SCHEMA,
+                        "schema": json_schema,
                     },
                 },
                 "extra_prompt": None,
@@ -208,32 +317,29 @@ class GroqAnalyzerClient:
                 "response_format": {
                     "type": "json_schema",
                     "json_schema": {
-                        "name": "briefready_scoping_analysis",
+                        "name": schema_name,
                         "strict": False,
-                        "schema": GROQ_ANALYSIS_JSON_SCHEMA,
+                        "schema": json_schema,
                     },
                 },
                 "extra_prompt": None,
             },
             {
                 "response_format": {"type": "json_object"},
-                "extra_prompt": (
-                    "Return valid JSON ONLY with keys: project_title (string), "
-                    "requirements (array of {title, category, classification, evidence_quote, rationale, uncertainty_reason}), "
-                    "brief ({project_overview, confirmed_scope, features, deliverables, timeline, budget, responsibilities, technical_constraints, acceptance_criteria}), "
-                    "deliverables (array of {title, evidence_quote}), "
-                    "clarification_questions (array of {priority, question, linked_gap, why_it_matters})."
-                ),
+                "extra_prompt": json_fallback_hint,
             },
         ]
 
         for attempt in attempts:
-            messages = list(base_messages)
-            if attempt["extra_prompt"]:
-                messages[0] = {
-                    "role": "system",
-                    "content": f"{SYSTEM_PROMPT}\n\n{attempt['extra_prompt']}",
-                }
+            sys_msg = (
+                f"{system_prompt}\n\n{attempt['extra_prompt']}"
+                if attempt["extra_prompt"]
+                else system_prompt
+            )
+            messages = [
+                {"role": "system", "content": sys_msg},
+                {"role": "user", "content": user_prompt},
+            ]
             try:
                 completion = client.chat.completions.create(
                     model=model_name,
@@ -252,8 +358,7 @@ class GroqAnalyzerClient:
                     )
                 return content
             except BadRequestError as exc:
-                err_str = str(exc)
-                if "json_validate_failed" in err_str:
+                if "json_validate_failed" in str(exc):
                     continue
                 raise GroqServiceError(
                     f"Upstream AI provider rejected the request schema ({model_name}).",
@@ -307,22 +412,24 @@ class GroqAnalyzerClient:
         return 15
 
     @staticmethod
-    def _parse_payload(raw_content: str) -> AIAnalysisPayload:
+    def _parse_payload(raw_content: str, model_cls: Type[TModel]) -> TModel:
         cleaned = raw_content.strip()
         if cleaned.startswith("```"):
             cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
             cleaned = re.sub(r"\s*```$", "", cleaned)
 
         try:
-            return AIAnalysisPayload.model_validate_json(cleaned)
+            return model_cls.model_validate_json(cleaned)
         except ValidationError:
-            # Fallback: extract outermost JSON object if stray text surrounded it
             start = cleaned.find("{")
             end = cleaned.rfind("}")
             if start != -1 and end > start:
                 try:
                     data = json.loads(cleaned[start : end + 1])
-                    return AIAnalysisPayload.model_validate(data)
+                    # Back-fill optional risk_alerts if omitted in json_object fallback mode
+                    if model_cls is AIAnalysisPayload and "risk_alerts" not in data:
+                        data["risk_alerts"] = []
+                    return model_cls.model_validate(data)
                 except (json.JSONDecodeError, ValidationError) as inner_exc:
                     raise GroqServiceError(
                         "AI output did not conform to the required scoping schema.",

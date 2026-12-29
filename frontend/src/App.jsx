@@ -6,6 +6,7 @@ import {
   deleteAnalysis,
   getAnalysis,
   listAnalyses,
+  submitFollowUp,
   updateBrief,
   updateDeliverable,
   updateQuestion,
@@ -13,11 +14,13 @@ import {
 } from './api/client';
 import ClarificationQuestions from './components/ClarificationQuestions';
 import DeliverablesChecklist from './components/DeliverablesChecklist';
+import FollowUpReplyPanel from './components/FollowUpReplyPanel';
 import LandingHero from './components/LandingHero';
 import Navbar from './components/Navbar';
 import ProjectBriefEditor from './components/ProjectBriefEditor';
 import RequestInputPanel from './components/RequestInputPanel';
 import SavedSessionsPanel from './components/SavedSessionsPanel';
+import ScopeRiskRadar from './components/ScopeRiskRadar';
 import SplitEvidenceWorkspace from './components/SplitEvidenceWorkspace';
 import { SAMPLE_REQUESTS } from './data/sampleRequests';
 
@@ -28,12 +31,15 @@ export default function App() {
   const [health, setHealth] = useState(null);
   const [rawText, setRawText] = useState('');
   const [saveToHistory, setSaveToHistory] = useState(true);
+  const [redactPii, setRedactPii] = useState(true);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isSubmittingFollowUp, setIsSubmittingFollowUp] = useState(false);
   const [error, setError] = useState('');
+  const [followUpError, setFollowUpError] = useState('');
 
   const [analysis, setAnalysis] = useState(null);
   const [activeReqId, setActiveReqId] = useState(null);
-  const [outputTab, setOutputTab] = useState('brief'); // 'brief' | 'checklist' | 'questions' | 'all'
+  const [outputTab, setOutputTab] = useState('brief');
 
   const [savedSessions, setSavedSessions] = useState([]);
   const [isSavedDrawerOpen, setIsSavedDrawerOpen] = useState(false);
@@ -45,7 +51,7 @@ export default function App() {
       const items = await listAnalyses();
       setSavedSessions(items);
     } catch {
-      // Keep quiet on initial background load if API unavailable
+      // Ignore silent background load errors
     } finally {
       setIsLoadingSessions(false);
     }
@@ -69,11 +75,16 @@ export default function App() {
     scrollToWorkspace();
   };
 
-  const handleAnalyze = async () => {
+  const runAnalysisCall = async (bypassCache = false) => {
     setIsAnalyzing(true);
     setError('');
+    setFollowUpError('');
     try {
-      const result = await analyzeRequest(rawText, saveToHistory);
+      const result = await analyzeRequest(rawText, {
+        saveToHistory,
+        redactPii,
+        bypassCache,
+      });
       setAnalysis(result);
       setActiveReqId(result.requirements[0]?.id || null);
       if (saveToHistory) {
@@ -89,13 +100,32 @@ export default function App() {
     }
   };
 
+  const handleFollowUp = async (replyText) => {
+    if (!analysis) return false;
+    setIsSubmittingFollowUp(true);
+    setFollowUpError('');
+    try {
+      const updated = await submitFollowUp(analysis.id, replyText, redactPii);
+      setAnalysis(updated);
+      setActiveReqId(updated.requirements[updated.requirements.length - 1]?.id || null);
+      refreshSavedSessions();
+      return true;
+    } catch (err) {
+      setFollowUpError(err?.message || 'Could not process follow-up reply.');
+      return false;
+    } finally {
+      setIsSubmittingFollowUp(false);
+    }
+  };
+
   const handleSelectSession = async (analysisId) => {
     try {
       const loaded = await getAnalysis(analysisId);
       setAnalysis(loaded);
-      setRawText(loaded.raw_text);
+      setRawText(loaded.raw_text.split('\n\n--- Client Follow-Up')[0]);
       setActiveReqId(loaded.requirements[0]?.id || null);
       setError('');
+      setFollowUpError('');
       setIsSavedDrawerOpen(false);
       setTimeout(() => {
         resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -150,6 +180,45 @@ export default function App() {
       };
     });
     refreshSavedSessions();
+  };
+
+  const handleConfirmToBrief = async (req) => {
+    if (!analysis) return;
+    if (req.classification !== 'CONFIRMED') {
+      await handleUpdateRequirement(req.id, {
+        classification: 'CONFIRMED',
+        human_reviewed: true,
+        review_note: req.review_note || 'Confirmed by user and pushed to brief',
+      });
+    }
+
+    const b = analysis.brief;
+    const addUnique = (arr, item) => {
+      const cleaned = arr.filter((x) => x.trim().toLowerCase() !== 'to be confirmed');
+      if (!cleaned.some((x) => x.toLowerCase() === item.toLowerCase())) {
+        cleaned.push(item);
+      }
+      return cleaned.length ? cleaned : ['To be confirmed'];
+    };
+
+    const nextBrief = { ...b };
+    if (req.category === 'timeline') {
+      nextBrief.timeline = req.evidence_quote || req.title;
+    } else if (req.category === 'budget') {
+      nextBrief.budget = req.evidence_quote || req.title;
+    } else if (req.category === 'responsibility') {
+      nextBrief.responsibilities = addUnique(b.responsibilities, req.title);
+    } else if (req.category === 'technical_constraint') {
+      nextBrief.technical_constraints = addUnique(b.technical_constraints, req.title);
+    } else if (req.category === 'acceptance_criteria') {
+      nextBrief.acceptance_criteria = addUnique(b.acceptance_criteria, req.title);
+    } else if (req.category === 'feature') {
+      nextBrief.features = addUnique(b.features, req.title);
+    } else {
+      nextBrief.confirmed_scope = addUnique(b.confirmed_scope, req.title);
+    }
+
+    await handleSaveBrief(nextBrief);
   };
 
   const handleSaveBrief = async (briefPayload) => {
@@ -274,6 +343,8 @@ export default function App() {
           }}
           saveToHistory={saveToHistory}
           onToggleSave={setSaveToHistory}
+          redactPii={redactPii}
+          onToggleRedactPii={setRedactPii}
           onSelectSample={(sampleText) => {
             setRawText(sampleText);
             setError('');
@@ -282,22 +353,34 @@ export default function App() {
             setRawText('');
             setError('');
           }}
-          onSubmit={handleAnalyze}
+          onSubmit={() => runAnalysisCall(false)}
           isAnalyzing={isAnalyzing}
           error={error}
         />
 
         {analysis && (
           <div ref={resultsRef} className="space-y-6">
+            <ScopeRiskRadar riskAlerts={analysis.risk_alerts} />
+
             <SplitEvidenceWorkspace
               analysis={analysis}
               activeReqId={activeReqId}
               onSelectRequirement={setActiveReqId}
               onUpdateRequirement={handleUpdateRequirement}
+              onConfirmToBrief={handleConfirmToBrief}
+              onRerunFresh={() => runAnalysisCall(true)}
+              isRerunning={isAnalyzing}
             />
 
-            {/* Output Section Switcher */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+            <FollowUpReplyPanel
+              analysis={analysis}
+              redactPii={redactPii}
+              isSubmitting={isSubmittingFollowUp}
+              error={followUpError}
+              onSubmitFollowUp={handleFollowUp}
+            />
+
+            <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
               <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Scoping output views">
                 <button
                   type="button"
@@ -408,13 +491,13 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-6">
+      <footer className="no-print border-t border-slate-200 bg-white py-6">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p>
             <strong>BriefReady</strong> — Evidence-Backed AI Project Scoping Assistant
           </p>
           <p>
-            AI requests are processed via Groq API; verified briefs &amp; edits are stored in local SQLite when enabled.
+            AI requests are processed via Groq API; verified briefs &amp; revisions are stored in SQLite.
           </p>
         </div>
       </footer>

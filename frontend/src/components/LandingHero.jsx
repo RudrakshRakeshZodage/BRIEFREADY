@@ -4,7 +4,7 @@ export default function LandingHero({ onStartAnalysis, onLoadRestaurantSample })
   return (
     <section
       aria-labelledby="hero-heading"
-      className="border-b border-slate-200 bg-white"
+      className="no-print border-b border-slate-200 bg-white"
     >
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
         <div className="max-w-3xl">

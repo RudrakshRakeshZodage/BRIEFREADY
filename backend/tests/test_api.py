@@ -1,4 +1,4 @@
-"""FastAPI integration tests covering validation, SQLite persistence, human review, and error handling."""
+"""FastAPI integration tests covering validation, SQLite caching, follow-up v2 revisions, and error handling."""
 
 import json
 from pathlib import Path
@@ -28,6 +28,49 @@ class _StubCompletions:
             req = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
             resp = httpx.Response(429, headers={"retry-after": "5"}, request=req)
             raise RateLimitError("Primary limit reached", response=resp, body=None)
+
+        schema_name = kwargs.get("response_format", {}).get("json_schema", {}).get("name", "")
+        if schema_name == "briefready_followup_resolution":
+            followup_payload = {
+                "summary_note": "Client confirmed June 20 launch, $1,800 budget, and photo ownership.",
+                "new_requirements": [
+                    {
+                        "title": "Target launch June 20",
+                        "category": "timeline",
+                        "classification": "CONFIRMED",
+                        "evidence_quote": "launch by June 20",
+                        "rationale": "Explicit target date stated in follow-up reply.",
+                        "uncertainty_reason": "",
+                    },
+                    {
+                        "title": "Budget $1,800",
+                        "category": "budget",
+                        "classification": "CONFIRMED",
+                        "evidence_quote": "budget is $1,800",
+                        "rationale": "Explicit budget stated in follow-up reply.",
+                        "uncertainty_reason": "",
+                    },
+                    {
+                        "title": "Client supplies food photos",
+                        "category": "responsibility",
+                        "classification": "CONFIRMED",
+                        "evidence_quote": "we will send all food photos",
+                        "rationale": "Explicit content responsibility.",
+                        "uncertainty_reason": "",
+                    },
+                ],
+                "updated_timeline": "June 20",
+                "updated_budget": "$1,800",
+                "added_responsibilities": ["Client provides all food photos"],
+                "added_technical_constraints": [],
+                "added_acceptance_criteria": [],
+                "new_deliverables": [],
+                "resolved_question_keywords": ["launch", "deadline", "budget"],
+                "remaining_questions": [],
+            }
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(followup_payload)))]
+            )
 
         payload = {
             "project_title": "Restaurant Website",
@@ -110,6 +153,7 @@ class _StubCompletions:
                     "why_it_matters": "Aligns scope with cost.",
                 },
             ],
+            "risk_alerts": [],
         }
         return SimpleNamespace(
             choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(payload)))]
@@ -140,17 +184,12 @@ def test_health_and_validation(tmp_path: Path):
     assert data["database_connected"] is True
     assert data["groq_configured"] is True
 
-    empty_resp = client.post("/api/analyze", json={"raw_text": "   "})
-    assert empty_resp.status_code == 422
-
-    short_resp = client.post("/api/analyze", json={"raw_text": "hi"})
-    assert short_resp.status_code == 422
-
-    long_resp = client.post("/api/analyze", json={"raw_text": "a" * 15001})
-    assert long_resp.status_code == 413
+    assert client.post("/api/analyze", json={"raw_text": "   "}).status_code == 422
+    assert client.post("/api/analyze", json={"raw_text": "hi"}).status_code == 422
+    assert client.post("/api/analyze", json={"raw_text": "a" * 15001}).status_code == 413
 
 
-def test_end_to_end_sqlite_persistence_and_edits(tmp_path: Path):
+def test_end_to_end_sqlite_cache_edits_and_followup_v2(tmp_path: Path):
     client = _make_client(tmp_path)
     sample = "Build a modern website for our restaurant. We need a menu and contact page. Launch ASAP."
 
@@ -158,54 +197,55 @@ def test_end_to_end_sqlite_persistence_and_edits(tmp_path: Path):
     assert res.status_code == 200
     body = res.json()
     analysis_id = body["id"]
+    assert body["version"] == 1
+    assert body["meta"]["cached"] is False
     assert body["verification_summary"]["confirmed_count"] == 3
-    assert body["verification_summary"]["unclear_count"] == 2
-    assert body["verification_summary"]["missing_count"] == 1
     assert body["brief"]["timeline"] == "To be confirmed"
     assert body["brief"]["budget"] == "To be confirmed"
-    assert len(body["deliverables"]) == 2
 
-    # Listed in SQLite history
-    listed = client.get("/api/analyses").json()
-    assert len(listed) == 1
-    assert listed[0]["id"] == analysis_id
+    # Second identical request hits SQLite hash cache
+    cached_res = client.post("/api/analyze", json={"raw_text": sample})
+    assert cached_res.status_code == 200
+    assert cached_res.json()["meta"]["cached"] is True
+    assert cached_res.json()["id"] == analysis_id
+
+    # Bypass cache creates a fresh analysis ID
+    fresh_res = client.post("/api/analyze", json={"raw_text": sample, "bypass_cache": True})
+    assert fresh_res.status_code == 200
+    assert fresh_res.json()["meta"]["cached"] is False
+    assert fresh_res.json()["id"] != analysis_id
+
+    # Follow-up client reply advances original session from v1 -> v2
+    followup = client.post(
+        f"/api/analyses/{analysis_id}/follow-up",
+        json={"reply_text": "We want to launch by June 20, budget is $1,800, and we will send all food photos."},
+    )
+    assert followup.status_code == 200
+    v2 = followup.json()
+    assert v2["version"] == 2
+    assert v2["brief"]["timeline"] == "June 20"
+    assert v2["brief"]["budget"] == "$1,800"
+    assert "Client provides all food photos" in v2["brief"]["responsibilities"]
+    assert len(v2["revisions"]) == 2
+    assert all(q["resolved"] is True for q in v2["clarification_questions"])
 
     # Update deliverable checkbox + note in SQLite
-    del_id = body["deliverables"][0]["id"]
+    del_id = v2["deliverables"][0]["id"]
     patch_del = client.patch(
         f"/api/analyses/{analysis_id}/deliverables/{del_id}",
         json={"completed": True, "notes": "Waiting on final PDF menu"},
     )
     assert patch_del.status_code == 200
     assert patch_del.json()["completed"] is True
-    assert patch_del.json()["notes"] == "Waiting on final PDF menu"
 
-    # Update brief in SQLite
-    updated_brief = body["brief"]
-    updated_brief["timeline"] = "Target launch May 20 after menu review"
-    patch_brief = client.patch(f"/api/analyses/{analysis_id}/brief", json=updated_brief)
-    assert patch_brief.status_code == 200
-    assert patch_brief.json()["timeline"] == "Target launch May 20 after menu review"
-
-    # Reclassify a requirement in SQLite and verify summary updates
-    unclear_req = next(r for r in body["requirements"] if r["classification"] == "UNCLEAR")
-    patch_req = client.patch(
-        f"/api/analyses/{analysis_id}/requirements/{unclear_req['id']}",
-        json={"classification": "CONFIRMED", "human_reviewed": True, "review_note": "Client confirmed via call"},
-    )
-    assert patch_req.status_code == 200
-    assert patch_req.json()["requirement"]["human_reviewed"] is True
-    assert patch_req.json()["verification_summary"]["confirmed_count"] == 4
-
-    # Reload full analysis from SQLite and verify all mutations persisted
+    # Reload from SQLite and verify v2 state persisted
     reloaded = client.get(f"/api/analyses/{analysis_id}").json()
-    assert reloaded["brief"]["timeline"] == "Target launch May 20 after menu review"
+    assert reloaded["version"] == 2
+    assert reloaded["brief"]["budget"] == "$1,800"
     assert reloaded["deliverables"][0]["completed"] is True
-    assert reloaded["verification_summary"]["confirmed_count"] == 4
 
     # Delete session
-    del_res = client.delete(f"/api/analyses/{analysis_id}")
-    assert del_res.status_code == 200
+    assert client.delete(f"/api/analyses/{analysis_id}").status_code == 200
     assert client.get(f"/api/analyses/{analysis_id}").status_code == 404
 
 

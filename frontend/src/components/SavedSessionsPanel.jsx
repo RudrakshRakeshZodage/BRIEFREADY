@@ -13,7 +13,7 @@ export default function SavedSessionsPanel({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="saved-sessions-title"

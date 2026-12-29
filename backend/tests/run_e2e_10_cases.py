@@ -146,8 +146,8 @@ def main() -> None:
         results_log = []
         for idx, case in enumerate(TEST_CASES):
             if idx > 0:
-                # Pace requests to stay safely under Groq's 10 RPM free-tier limit
-                time.sleep(7.0)
+                # Pace requests to stay safely under Groq's 10 RPM / 8,000 TPM free-tier limits
+                time.sleep(12.0)
 
             print(f"\n[{case['id']}/10] Running: {case['category']}...")
             resp = client.post("/api/analyze", json={"raw_text": case["raw_text"], "save_to_history": True})

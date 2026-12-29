@@ -25,7 +25,7 @@ SYSTEM_PROMPT = """You are BriefReady, an Evidence-Backed Project Scoping Extrac
 Analyze the client's raw request strictly without inventing requirements, deadlines, budgets, tech stacks, or criteria.
 
 Classification rules:
-1. CONFIRMED: Explicitly and concretely stated in the client request. MUST include the shortest exact verbatim substring copied character-for-character from the client request in `evidence_quote`.
+1. CONFIRMED: Explicitly and concretely stated in the client request. MUST include an exact verbatim substring copied character-for-character from the client request in `evidence_quote`. Never splice or combine non-adjacent words (if two items share a clause like "menu and contact page", quote the exact phrase "menu and contact page" or exact single word "menu" / "contact page").
 2. UNCLEAR: Mentioned in the client request, but vague, subjective, ambiguous, or contradictory (e.g., "modern", "ASAP", "clean", "around 2 weeks", "simple", "etc.", conflicting statements). MUST include the exact verbatim substring in `evidence_quote`.
 3. MISSING: Important scoping information not provided in the request (check: exact page/module count, exact deadline/dates, budget/pricing model, content & copy ownership, technical/hosting constraints, acceptance criteria / Definition of Done). Set `evidence_quote` to "" and leave `uncertainty_reason` explaining the gap.
 
@@ -175,8 +175,11 @@ class GroqAnalyzerClient:
         raise GroqServiceError("AI analysis failed unexpectedly.", status_code=502)
 
     def _call_model(self, client: Any, model_name: str, sanitized_text: str) -> str:
-        """Execute Groq chat completion with strict JSON schema and best-effort retry on json_validate_failed."""
-        messages = [
+        """
+        Execute Groq chat completion with strict JSON schema, retrying stochastic
+        json_validate_failed errors and falling back to json_object mode if needed.
+        """
+        base_messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {
                 "role": "user",
@@ -189,7 +192,48 @@ class GroqAnalyzerClient:
             },
         ]
 
-        for strict_mode in (True, False):
+        attempts = [
+            {
+                "response_format": {
+                    "type": "json_schema",
+                    "json_schema": {
+                        "name": "briefready_scoping_analysis",
+                        "strict": True,
+                        "schema": GROQ_ANALYSIS_JSON_SCHEMA,
+                    },
+                },
+                "extra_prompt": None,
+            },
+            {
+                "response_format": {
+                    "type": "json_schema",
+                    "json_schema": {
+                        "name": "briefready_scoping_analysis",
+                        "strict": False,
+                        "schema": GROQ_ANALYSIS_JSON_SCHEMA,
+                    },
+                },
+                "extra_prompt": None,
+            },
+            {
+                "response_format": {"type": "json_object"},
+                "extra_prompt": (
+                    "Return valid JSON ONLY with keys: project_title (string), "
+                    "requirements (array of {title, category, classification, evidence_quote, rationale, uncertainty_reason}), "
+                    "brief ({project_overview, confirmed_scope, features, deliverables, timeline, budget, responsibilities, technical_constraints, acceptance_criteria}), "
+                    "deliverables (array of {title, evidence_quote}), "
+                    "clarification_questions (array of {priority, question, linked_gap, why_it_matters})."
+                ),
+            },
+        ]
+
+        for attempt in attempts:
+            messages = list(base_messages)
+            if attempt["extra_prompt"]:
+                messages[0] = {
+                    "role": "system",
+                    "content": f"{SYSTEM_PROMPT}\n\n{attempt['extra_prompt']}",
+                }
             try:
                 completion = client.chat.completions.create(
                     model=model_name,
@@ -198,14 +242,7 @@ class GroqAnalyzerClient:
                     reasoning_effort="low",
                     include_reasoning=False,
                     messages=messages,
-                    response_format={
-                        "type": "json_schema",
-                        "json_schema": {
-                            "name": "briefready_scoping_analysis",
-                            "strict": strict_mode,
-                            "schema": GROQ_ANALYSIS_JSON_SCHEMA,
-                        },
-                    },
+                    response_format=attempt["response_format"],
                 )
                 content = completion.choices[0].message.content
                 if not content:
@@ -216,7 +253,7 @@ class GroqAnalyzerClient:
                 return content
             except BadRequestError as exc:
                 err_str = str(exc)
-                if strict_mode and "json_validate_failed" in err_str:
+                if "json_validate_failed" in err_str:
                     continue
                 raise GroqServiceError(
                     f"Upstream AI provider rejected the request schema ({model_name}).",

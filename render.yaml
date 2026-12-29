@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: briefready-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_PRIMARY_MODEL
+        value: openai/gpt-oss-120b
+      - key: GROQ_FALLBACK_MODEL
+        value: openai/gpt-oss-20b
+      - key: SQLITE_DB_PATH
+        value: data/briefready.db
+      - key: CORS_ORIGINS
+        value: https://your-vercel-domain.vercel.app
+      - key: RATE_LIMIT_RPM
+        value: "12"

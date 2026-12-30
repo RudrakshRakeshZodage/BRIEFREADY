@@ -454,13 +454,54 @@ class SQLiteRepository:
                 return None
         return brief
 
+    def create_deliverable(
+        self,
+        analysis_id: str,
+        *,
+        deliverable_id: str,
+        title: str,
+        notes: str,
+        updated_at: str,
+    ) -> Optional[DeliverableItem]:
+        with self._connect() as conn:
+            exists = conn.execute(
+                "SELECT 1 FROM analyses WHERE id = ?",
+                (analysis_id,),
+            ).fetchone()
+            if exists is None:
+                return None
+
+            max_row = conn.execute(
+                "SELECT COALESCE(MAX(sort_order), -1) AS max_order FROM deliverables WHERE analysis_id = ?",
+                (analysis_id,),
+            ).fetchone()
+            next_order = int(max_row["max_order"]) + 1
+
+            conn.execute(
+                """
+                INSERT INTO deliverables (id, analysis_id, sort_order, title, evidence_quote, quote_verified, completed, notes)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (deliverable_id, analysis_id, next_order, title.strip(), "", 0, 0, notes.strip()),
+            )
+            conn.execute(
+                "UPDATE analyses SET updated_at = ? WHERE id = ?",
+                (updated_at, analysis_id),
+            )
+            created_row = conn.execute(
+                "SELECT * FROM deliverables WHERE id = ? AND analysis_id = ?",
+                (deliverable_id, analysis_id),
+            ).fetchone()
+        return self._row_to_deliverable(created_row)
+
     def update_deliverable(
         self,
         analysis_id: str,
         deliverable_id: str,
         *,
-        completed: Optional[bool],
-        notes: Optional[str],
+        title: Optional[str] = None,
+        completed: Optional[bool] = None,
+        notes: Optional[str] = None,
         updated_at: str,
     ) -> Optional[DeliverableItem]:
         with self._connect() as conn:
@@ -471,12 +512,13 @@ class SQLiteRepository:
             if row is None:
                 return None
 
+            new_title = title.strip() if title is not None and title.strip() else row["title"]
             new_completed = int(completed) if completed is not None else row["completed"]
             new_notes = notes.strip() if notes is not None else row["notes"]
 
             conn.execute(
-                "UPDATE deliverables SET completed = ?, notes = ? WHERE id = ? AND analysis_id = ?",
-                (new_completed, new_notes, deliverable_id, analysis_id),
+                "UPDATE deliverables SET title = ?, completed = ?, notes = ? WHERE id = ? AND analysis_id = ?",
+                (new_title, new_completed, new_notes, deliverable_id, analysis_id),
             )
             conn.execute(
                 "UPDATE analyses SET updated_at = ? WHERE id = ?",
@@ -487,6 +529,26 @@ class SQLiteRepository:
                 (deliverable_id, analysis_id),
             ).fetchone()
         return self._row_to_deliverable(updated_row)
+
+    def delete_deliverable(
+        self,
+        analysis_id: str,
+        deliverable_id: str,
+        *,
+        updated_at: str,
+    ) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute(
+                "DELETE FROM deliverables WHERE id = ? AND analysis_id = ?",
+                (deliverable_id, analysis_id),
+            )
+            if cur.rowcount == 0:
+                return False
+            conn.execute(
+                "UPDATE analyses SET updated_at = ? WHERE id = ?",
+                (updated_at, analysis_id),
+            )
+        return True
 
     def update_requirement(
         self,

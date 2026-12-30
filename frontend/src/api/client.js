@@ -87,12 +87,28 @@ export function updateBrief(analysisId, briefPayload) {
   });
 }
 
+export function createDeliverable(analysisId, title, notes = '') {
+  return request(`/api/analyses/${encodeURIComponent(analysisId)}/deliverables`, {
+    method: 'POST',
+    body: JSON.stringify({ title, notes }),
+  });
+}
+
 export function updateDeliverable(analysisId, deliverableId, payload) {
   return request(
     `/api/analyses/${encodeURIComponent(analysisId)}/deliverables/${encodeURIComponent(deliverableId)}`,
     {
       method: 'PATCH',
       body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function deleteDeliverable(analysisId, deliverableId) {
+  return request(
+    `/api/analyses/${encodeURIComponent(analysisId)}/deliverables/${encodeURIComponent(deliverableId)}`,
+    {
+      method: 'DELETE',
     }
   );
 }

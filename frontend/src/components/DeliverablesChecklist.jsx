@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, CheckSquare, Copy, Quote, ShieldCheck } from 'lucide-react';
+import { Check, CheckSquare, Copy, Pencil, Plus, Quote, Trash2, X } from 'lucide-react';
 import { formatDeliverablesText } from '../utils/formatters';
 
 export default function DeliverablesChecklist({
@@ -7,20 +7,82 @@ export default function DeliverablesChecklist({
   deliverables,
   onToggleDeliverable,
   onSaveNotes,
+  onAddDeliverable,
+  onEditDeliverableTitle,
+  onDeleteDeliverable,
 }) {
   const [notesDraft, setNotesDraft] = useState({});
   const [savingId, setSavingId] = useState(null);
   const [copied, setCopied] = useState(false);
+
+  const [newTitle, setNewTitle] = useState('');
+  const [isAdding, setIsAdding] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [feedback, setFeedback] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   const completedCount = deliverables.filter((d) => d.completed).length;
   const pct = deliverables.length
     ? Math.round((completedCount / deliverables.length) * 100)
     : 0;
 
+  const showFeedback = (msg) => {
+    setFeedback(msg);
+    setTimeout(() => setFeedback(''), 2200);
+  };
+
   const handleCopy = async () => {
     await navigator.clipboard.writeText(formatDeliverablesText(title, deliverables));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleAdd = async () => {
+    const trimmed = newTitle.trim();
+    if (!trimmed) {
+      setErrorMsg('Please enter a deliverable name.');
+      return;
+    }
+    setIsAdding(true);
+    setErrorMsg('');
+    try {
+      await onAddDeliverable(trimmed);
+      setNewTitle('');
+      showFeedback('Deliverable added');
+    } catch (err) {
+      setErrorMsg(err?.message || 'Could not add deliverable.');
+    } finally {
+      setIsAdding(false);
+    }
+  };
+
+  const handleSaveEdit = async (id) => {
+    const trimmed = editTitle.trim();
+    if (!trimmed) {
+      setErrorMsg('Deliverable name cannot be empty.');
+      return;
+    }
+    setErrorMsg('');
+    try {
+      await onEditDeliverableTitle(id, trimmed);
+      setEditingId(null);
+      showFeedback('Deliverable updated');
+    } catch (err) {
+      setErrorMsg(err?.message || 'Could not update deliverable.');
+    }
+  };
+
+  const handleDelete = async (id) => {
+    setErrorMsg('');
+    try {
+      await onDeleteDeliverable(id);
+      setConfirmDeleteId(null);
+      showFeedback('Deliverable deleted');
+    } catch (err) {
+      setErrorMsg(err?.message || 'Could not delete deliverable.');
+    }
   };
 
   const handleNoteBlur = async (item) => {
@@ -35,135 +97,211 @@ export default function DeliverablesChecklist({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+    <section className="glass-panel-elevated rounded-2xl overflow-hidden animate-fade-in-up">
+      <div className="flex flex-col gap-3 border-b border-[#BEAF92]/45 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="text-base font-semibold text-slate-900">
-            Confirmed Deliverables Checklist
-          </h3>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Includes verified CONFIRMED deliverables only. Unclear or missing items are excluded.
+          <div className="flex items-center gap-2">
+            <CheckSquare className="h-4 w-4 text-emerald-400" />
+            <h3 className="text-base font-bold text-[#252B37]">Deliverables Checklist</h3>
+            {feedback && (
+              <span className="rounded-full bg-emerald-500/20 border border-emerald-400/30 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                {feedback}
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 text-xs text-[#5e636b]">
+            {completedCount} of {deliverables.length} completed
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 self-start rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 sm:self-auto"
-        >
-          {copied ? (
-            <>
-              <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-              <span>Copied Checklist</span>
-            </>
-          ) : (
-            <>
-              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Copy Checklist</span>
-            </>
-          )}
-        </button>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 text-xs text-[#3f4652]">
+            <span className="font-mono font-semibold text-emerald-700">{pct}%</span>
+            <div className="h-2 w-24 overflow-hidden rounded-full bg-[#EDE7DC]/80">
+              <div
+                className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+
+          <button type="button" onClick={handleCopy} className="btn-secondary !py-1.5 !px-3 text-xs">
+            {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+            <span>{copied ? 'Copied' : 'Copy List'}</span>
+          </button>
+        </div>
       </div>
 
-      <div className="p-5">
-        {deliverables.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
-            <CheckSquare className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />
-            <h4 className="mt-2 text-sm font-semibold text-slate-800">
-              No Confirmed Deliverables Verified Yet
-            </h4>
-            <p className="mx-auto mt-1 max-w-md text-xs text-slate-600">
-              The client message did not include concrete, verbatim-verified deliverables.
-              Use the prioritised clarification questions to confirm deliverables before committing.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
-              <div className="flex items-center justify-between text-xs font-medium text-slate-700">
-                <span>
-                  Progress: {completedCount} of {deliverables.length} deliverables completed
-                </span>
-                <span className="font-mono font-semibold text-slate-900">{pct}%</span>
-              </div>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-                <div
-                  className="h-full rounded-full bg-emerald-600 transition-all duration-300"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-            </div>
+      <div className="p-5 space-y-4">
+        {/* Add Custom Deliverable */}
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="text"
+            value={newTitle}
+            onChange={(e) => {
+              setNewTitle(e.target.value);
+              if (errorMsg) setErrorMsg('');
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
+            placeholder="Add a custom deliverable..."
+            disabled={isAdding}
+            className="glass-input flex-1 rounded-xl px-3.5 py-2 text-sm"
+          />
+          <button
+            type="button"
+            onClick={handleAdd}
+            disabled={isAdding}
+            className="btn-primary !py-2 !px-4 text-xs shrink-0"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{isAdding ? 'Adding...' : 'Add Deliverable'}</span>
+          </button>
+        </div>
 
-            <ul className="space-y-3">
-              {deliverables.map((item) => {
-                const currentNote =
-                  notesDraft[item.id] !== undefined ? notesDraft[item.id] : item.notes;
-                return (
-                  <li
-                    key={item.id}
-                    className={`rounded-lg border p-3.5 transition ${
-                      item.completed
-                        ? 'border-emerald-200 bg-emerald-50/40'
-                        : 'border-slate-200 bg-white'
-                    }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      <input
-                        id={`del-${item.id}`}
-                        type="checkbox"
-                        checked={item.completed}
-                        onChange={(e) => onToggleDeliverable(item.id, e.target.checked)}
-                        className="mt-1 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
-                      />
-                      <div className="flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <label
-                            htmlFor={`del-${item.id}`}
-                            className={`cursor-pointer text-sm font-semibold ${
-                              item.completed
-                                ? 'text-slate-500 line-through'
-                                : 'text-slate-900'
+        {errorMsg && (
+          <p className="text-xs text-rose-700" role="alert">
+            {errorMsg}
+          </p>
+        )}
+
+        {deliverables.length === 0 ? (
+          <p className="py-8 text-center text-sm text-[#5e636b]">
+            No deliverables yet. Add one above to start tracking.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {deliverables.map((item) => {
+              const noteVal = notesDraft[item.id] ?? item.notes ?? '';
+              const isEditing = editingId === item.id;
+              return (
+                <div
+                  key={item.id}
+                  className={`glass-card rounded-xl p-4 transition-all ${
+                    item.completed ? 'opacity-75 border-emerald-500/25' : ''
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={!!item.completed}
+                      onChange={(e) => onToggleDeliverable(item.id, e.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-[#BEAF92]/45 bg-slate-900 text-emerald-500 focus:ring-emerald-500/30 cursor-pointer"
+                      aria-label={`Mark ${item.title} as completed`}
+                    />
+                    <div className="flex-1 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        {isEditing ? (
+                          <div className="flex items-center gap-1.5 flex-1">
+                            <input
+                              type="text"
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              onKeyDown={(e) => e.key === 'Enter' && handleSaveEdit(item.id)}
+                              autoFocus
+                              className="glass-input flex-1 rounded-lg px-2.5 py-1 text-sm"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleSaveEdit(item.id)}
+                              className="rounded-lg p-1.5 text-emerald-400 hover:bg-emerald-500/15"
+                              aria-label="Save deliverable name"
+                            >
+                              <Check className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingId(null)}
+                              className="rounded-lg p-1.5 text-[#5e636b] hover:bg-[#EDE7DC]/80"
+                              aria-label="Cancel edit"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <p
+                            className={`text-sm font-medium ${
+                              item.completed ? 'line-through text-[#5e636b]' : 'text-[#252B37]'
                             }`}
                           >
                             {item.title}
-                          </label>
-                          <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">
-                            <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                            <span>Confirmed Quote</span>
-                          </span>
-                        </div>
+                          </p>
+                        )}
 
-                        <div className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-600">
-                          <Quote className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
-                          <span className="font-mono italic">&ldquo;{item.evidence_quote}&rdquo;</span>
-                        </div>
+                        {!isEditing && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingId(item.id);
+                                setEditTitle(item.title);
+                              }}
+                              className="rounded-lg p-1.5 text-[#5e636b] hover:bg-[#EDE7DC]/80 hover:text-[#8C7A5B]"
+                              aria-label={`Edit ${item.title}`}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
 
-                        <div className="mt-2.5">
-                          <input
-                            type="text"
-                            value={currentNote}
-                            onChange={(e) =>
-                              setNotesDraft((prev) => ({ ...prev, [item.id]: e.target.value }))
-                            }
-                            onBlur={() => handleNoteBlur(item)}
-                            placeholder="Add delivery notes (auto-saves on blur)..."
-                            className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
-                          />
-                          {savingId === item.id && (
-                            <span className="mt-1 block text-[11px] text-slate-500">
-                              Saving note...
-                            </span>
-                          )}
+                            {confirmDeleteId === item.id ? (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDelete(item.id)}
+                                  className="rounded bg-rose-500/20 px-2 py-1 text-[10px] font-semibold text-rose-700 hover:bg-rose-500/30"
+                                >
+                                  Confirm
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="rounded bg-[#EDE7DC]/80 px-2 py-1 text-[10px] text-[#3f4652]"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(item.id)}
+                                className="rounded-lg p-1.5 text-[#5e636b] hover:bg-rose-500/15 hover:text-rose-700"
+                                aria-label={`Delete ${item.title}`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {item.evidence_quote && (
+                        <div className="flex items-start gap-1.5 text-xs text-[#5e636b] italic">
+                          <Quote className="h-3 w-3 shrink-0 text-emerald-400 mt-0.5" />
+                          <span>&ldquo;{item.evidence_quote}&rdquo;</span>
                         </div>
+                      )}
+
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={noteVal}
+                          onChange={(e) =>
+                            setNotesDraft((prev) => ({ ...prev, [item.id]: e.target.value }))
+                          }
+                          onBlur={() => handleNoteBlur(item)}
+                          placeholder="Add implementation note..."
+                          className="glass-input w-full rounded-lg px-3 py-1.5 text-xs"
+                        />
+                        {savingId === item.id && (
+                          <span className="text-[11px] text-[#8C7A5B] shrink-0">Saving...</span>
+                        )}
                       </div>
                     </div>
-                  </li>
-                );
-              })}
-            </ul>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }

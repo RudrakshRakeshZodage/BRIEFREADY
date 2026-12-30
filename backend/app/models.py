@@ -352,9 +352,17 @@ class UpdateBriefRequest(BaseModel):
     acceptance_criteria: List[str]
 
 
+class CreateDeliverableRequest(BaseModel):
+    """Payload for POST /api/analyses/{id}/deliverables."""
+
+    title: str = Field(..., min_length=1, max_length=300)
+    notes: str = Field(default="", max_length=1000)
+
+
 class UpdateDeliverableRequest(BaseModel):
     """Payload for PATCH /api/analyses/{id}/deliverables/{deliverable_id}."""
 
+    title: Optional[str] = Field(default=None, min_length=1, max_length=300)
     completed: Optional[bool] = None
     notes: Optional[str] = Field(default=None, max_length=1000)
 

@@ -28,6 +28,7 @@ from app.models import (
     HealthResponse,
     ProjectBrief,
     UpdateBriefRequest,
+    CreateDeliverableRequest,
     UpdateDeliverableRequest,
     UpdateQuestionRequest,
     UpdateRequirementRequest,
@@ -256,6 +257,28 @@ def create_app(
             raise HTTPException(status_code=404, detail="Scoping session not found.")
         return updated
 
+    @app.post(
+        "/api/analyses/{analysis_id}/deliverables",
+        response_model=DeliverableItem,
+        tags=["SQLite Workspace"],
+    )
+    def create_saved_deliverable(
+        analysis_id: str,
+        payload: CreateDeliverableRequest,
+        repo: SQLiteRepository = Depends(get_repo),
+    ) -> DeliverableItem:
+        import uuid
+        created = repo.create_deliverable(
+            analysis_id,
+            deliverable_id=f"del_{uuid.uuid4().hex[:10]}",
+            title=payload.title,
+            notes=payload.notes,
+            updated_at=utc_now_iso(),
+        )
+        if created is None:
+            raise HTTPException(status_code=404, detail="Scoping session not found.")
+        return created
+
     @app.patch(
         "/api/analyses/{analysis_id}/deliverables/{deliverable_id}",
         response_model=DeliverableItem,
@@ -270,6 +293,7 @@ def create_app(
         updated = repo.update_deliverable(
             analysis_id,
             deliverable_id,
+            title=payload.title,
             completed=payload.completed,
             notes=payload.notes,
             updated_at=utc_now_iso(),
@@ -277,6 +301,25 @@ def create_app(
         if updated is None:
             raise HTTPException(status_code=404, detail="Deliverable or scoping session not found.")
         return updated
+
+    @app.delete(
+        "/api/analyses/{analysis_id}/deliverables/{deliverable_id}",
+        response_model=DeleteResponse,
+        tags=["SQLite Workspace"],
+    )
+    def delete_saved_deliverable(
+        analysis_id: str,
+        deliverable_id: str,
+        repo: SQLiteRepository = Depends(get_repo),
+    ) -> DeleteResponse:
+        deleted = repo.delete_deliverable(
+            analysis_id,
+            deliverable_id,
+            updated_at=utc_now_iso(),
+        )
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Deliverable or scoping session not found.")
+        return DeleteResponse(deleted=True, id=deliverable_id)
 
     @app.patch(
         "/api/analyses/{analysis_id}/requirements/{requirement_id}",

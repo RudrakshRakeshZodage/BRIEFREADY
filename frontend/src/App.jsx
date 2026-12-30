@@ -38,7 +38,6 @@ import ScopeChangeTracker from './components/ScopeChangeTracker';
 import ScopeRiskRadar from './components/ScopeRiskRadar';
 import SplitEvidenceWorkspace from './components/SplitEvidenceWorkspace';
 import TimelinePlanner from './components/TimelinePlanner';
-import { loginBgImg } from './assets';
 import { SAMPLE_REQUESTS } from './data/sampleRequests';
 
 export default function App() {
@@ -63,27 +62,6 @@ export default function App() {
   const [savedSessions, setSavedSessions] = useState([]);
   const [isSavedDrawerOpen, setIsSavedDrawerOpen] = useState(false);
   const [isLoadingSessions, setIsLoadingSessions] = useState(false);
-  const [theme, setTheme] = useState(() => {
-    if (typeof document !== 'undefined') {
-      return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-    }
-    return 'light';
-  });
-
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      if (typeof document !== 'undefined') {
-        document.documentElement.classList.toggle('dark', next === 'dark');
-      }
-      try {
-        localStorage.setItem('briefready_theme', next);
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  }, []);
 
   const refreshSavedSessions = useCallback(async () => {
     setIsLoadingSessions(true);
@@ -454,18 +432,10 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F4EF] dark:bg-[#0B111C] text-[#192231] dark:text-[#F2EFE8] relative transition-colors duration-200">
-      {/* Subtle geometric pattern watermark adapting to Day and Night modes */}
-      <div
-        className="no-print pointer-events-none fixed inset-0 z-0 bg-repeat opacity-40 dark:invert dark:opacity-[0.07]"
-        style={{ backgroundImage: `url(${loginBgImg})` }}
-      />
-      <div className="relative z-10">
+    <div className="min-h-screen bg-[#F6F4EF] text-[#192231]">
       <Navbar
         health={health}
         savedCount={savedSessions.length}
-        theme={theme}
-        onToggleTheme={toggleTheme}
         onOpenSaved={() => {
           refreshSavedSessions();
           setIsSavedDrawerOpen(true);
@@ -547,8 +517,8 @@ export default function App() {
                   onClick={() => setOutputTab('brief')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
                     outputTab === 'brief'
-                      ? 'bg-[#1E2430] dark:bg-[#C2A15B] text-white dark:text-[#0E1420] shadow-sm'
-                      : 'text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#1E2940] hover:text-[#192231] dark:hover:text-[#F2EFE8]'
+                      ? 'bg-[#1E2430] text-white shadow-sm'
+                      : 'text-[#5e636b] hover:bg-[#EDE7DC]/70 hover:text-[#192231]'
                   }`}
                 >
                   <FileText className="h-3.5 w-3.5" aria-hidden="true" />
@@ -562,8 +532,8 @@ export default function App() {
                   onClick={() => setOutputTab('checklist')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
                     outputTab === 'checklist'
-                      ? 'bg-[#1E2430] dark:bg-[#C2A15B] text-white dark:text-[#0E1420] shadow-sm'
-                      : 'text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#1E2940] hover:text-[#192231] dark:hover:text-[#F2EFE8]'
+                      ? 'bg-[#1E2430] text-white shadow-sm'
+                      : 'text-[#5e636b] hover:bg-[#EDE7DC]/70 hover:text-[#192231]'
                   }`}
                 >
                   <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
@@ -571,8 +541,8 @@ export default function App() {
                   <span
                     className={`rounded-full px-1.5 py-0.5 text-[10px] ${
                       outputTab === 'checklist'
-                        ? 'bg-white/20 dark:bg-black/15 text-white dark:text-[#0E1420]'
-                        : 'bg-[#EDE7DC] dark:bg-[#1E2940] text-[#3f4652] dark:text-[#CBD3E0]'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-[#EDE7DC] text-[#3f4652]'
                     }`}
                   >
                     {analysis.deliverables.length}
@@ -586,8 +556,8 @@ export default function App() {
                   onClick={() => setOutputTab('questions')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
                     outputTab === 'questions'
-                      ? 'bg-[#1E2430] dark:bg-[#C2A15B] text-white dark:text-[#0E1420] shadow-sm'
-                      : 'text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#1E2940] hover:text-[#192231] dark:hover:text-[#F2EFE8]'
+                      ? 'bg-[#1E2430] text-white shadow-sm'
+                      : 'text-[#5e636b] hover:bg-[#EDE7DC]/70 hover:text-[#192231]'
                   }`}
                 >
                   <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -595,8 +565,8 @@ export default function App() {
                   <span
                     className={`rounded-full px-1.5 py-0.5 text-[10px] ${
                       outputTab === 'questions'
-                        ? 'bg-white/20 dark:bg-black/15 text-white dark:text-[#0E1420]'
-                        : 'bg-[#EDE7DC] dark:bg-[#1E2940] text-[#3f4652] dark:text-[#CBD3E0]'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-[#EDE7DC] text-[#3f4652]'
                     }`}
                   >
                     {analysis.clarification_questions.length}
@@ -610,8 +580,8 @@ export default function App() {
                   onClick={() => setOutputTab('cost')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
                     outputTab === 'cost'
-                      ? 'bg-[#1E2430] dark:bg-[#C2A15B] text-white dark:text-[#0E1420] shadow-sm'
-                      : 'text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#1E2940] hover:text-[#192231] dark:hover:text-[#F2EFE8]'
+                      ? 'bg-[#1E2430] text-white shadow-sm'
+                      : 'text-[#5e636b] hover:bg-[#EDE7DC]/70 hover:text-[#192231]'
                   }`}
                 >
                   <Calculator className="h-3.5 w-3.5" aria-hidden="true" />
@@ -625,8 +595,8 @@ export default function App() {
                   onClick={() => setOutputTab('timeline')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
                     outputTab === 'timeline'
-                      ? 'bg-[#1E2430] dark:bg-[#C2A15B] text-white dark:text-[#0E1420] shadow-sm'
-                      : 'text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#1E2940] hover:text-[#192231] dark:hover:text-[#F2EFE8]'
+                      ? 'bg-[#1E2430] text-white shadow-sm'
+                      : 'text-[#5e636b] hover:bg-[#EDE7DC]/70 hover:text-[#192231]'
                   }`}
                 >
                   <CalendarRange className="h-3.5 w-3.5" aria-hidden="true" />
@@ -640,8 +610,8 @@ export default function App() {
                   onClick={() => setOutputTab('changes')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
                     outputTab === 'changes'
-                      ? 'bg-[#1E2430] dark:bg-[#C2A15B] text-white dark:text-[#0E1420] shadow-sm'
-                      : 'text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#1E2940] hover:text-[#192231] dark:hover:text-[#F2EFE8]'
+                      ? 'bg-[#1E2430] text-white shadow-sm'
+                      : 'text-[#5e636b] hover:bg-[#EDE7DC]/70 hover:text-[#192231]'
                   }`}
                 >
                   <GitCompare className="h-3.5 w-3.5" aria-hidden="true" />
@@ -655,8 +625,8 @@ export default function App() {
                   onClick={() => setOutputTab('proposal')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
                     outputTab === 'proposal'
-                      ? 'bg-[#1E2430] dark:bg-[#C2A15B] text-white dark:text-[#0E1420] shadow-sm'
-                      : 'text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#1E2940] hover:text-[#192231] dark:hover:text-[#F2EFE8]'
+                      ? 'bg-[#1E2430] text-white shadow-sm'
+                      : 'text-[#5e636b] hover:bg-[#EDE7DC]/70 hover:text-[#192231]'
                   }`}
                 >
                   <FileCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -669,8 +639,8 @@ export default function App() {
                 onClick={() => setOutputTab(outputTab === 'all' ? 'brief' : 'all')}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-all ${
                   outputTab === 'all'
-                    ? 'border-[#8C7A5B] dark:border-[#C2A15B] bg-[#8C7A5B]/15 text-[#252B37] dark:text-[#F2EFE8]'
-                    : 'border-[#BEAF92]/45 dark:border-[#2C3A52] bg-white/80 dark:bg-[#192338] text-[#5e636b] dark:text-[#CBD3E0] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#212E47] hover:text-[#252B37] dark:hover:text-[#F2EFE8]'
+                    ? 'border-[#8C7A5B] bg-[#8C7A5B]/15 text-[#252B37]'
+                    : 'border-[#BEAF92]/45 bg-white/80 text-[#5e636b] hover:bg-[#EDE7DC]/70 hover:text-[#252B37]'
                 }`}
               >
                 <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
@@ -742,10 +712,10 @@ export default function App() {
         )}
       </main>
 
-      <footer className="no-print border-t border-[#E6E1D6] dark:border-[#263248] bg-white/85 dark:bg-[#121A2A]/90 py-6 mt-12 transition-colors">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs text-[#575B63] dark:text-[#9CA6B8] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+      <footer className="no-print border-t border-[#E6E1D6] bg-white/85 py-6 mt-12">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs text-[#575B63] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p>
-            <strong className="font-serif text-sm text-[#192231] dark:text-[#F2EFE8]">BriefReady</strong> — Evidence-Backed AI Project Scoping Assistant
+            <strong className="font-serif text-sm text-[#192231]">BriefReady</strong> — Evidence-Backed AI Project Scoping Assistant
           </p>
           <p>
             Quote what&apos;s confirmed. Flag what&apos;s missing.
@@ -762,7 +732,6 @@ export default function App() {
         onSelectSession={handleSelectSession}
         onDeleteSession={handleDeleteSession}
       />
-      </div>
     </div>
   );
 }

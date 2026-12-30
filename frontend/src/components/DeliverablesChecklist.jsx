@@ -98,28 +98,28 @@ export default function DeliverablesChecklist({
 
   return (
     <section className="glass-panel-elevated rounded-2xl overflow-hidden animate-fade-in-up">
-      <div className="flex flex-col gap-3 border-b border-[#BEAF92]/45 dark:border-[#263248] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-[#BEAF92]/45 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#AC8E4C]/30 dark:border-[#C2A15B]/35 bg-[#FAF6EC] dark:bg-[#192338] text-[#AC8E4C] dark:text-[#D1B16A]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#AC8E4C]/30 bg-[#FAF6EC] text-[#AC8E4C]">
               <CheckSquare className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
             </span>
-            <h3 className="font-serif text-lg font-bold text-[#192231] dark:text-[#F2EFE8]">Deliverables Checklist</h3>
+            <h3 className="font-serif text-lg font-bold text-[#192231]">Deliverables Checklist</h3>
             {feedback && (
-              <span className="rounded-full bg-emerald-500/20 border border-emerald-400/30 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+              <span className="rounded-full bg-emerald-500/20 border border-emerald-400/30 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
                 {feedback}
               </span>
             )}
           </div>
-          <p className="mt-0.5 text-xs text-[#5e636b] dark:text-[#9CA6B8]">
+          <p className="mt-0.5 text-xs text-[#5e636b]">
             {completedCount} of {deliverables.length} completed
           </p>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 text-xs text-[#3f4652] dark:text-[#CBD3E0]">
-            <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">{pct}%</span>
-            <div className="h-2 w-24 overflow-hidden rounded-full bg-[#EDE7DC]/80 dark:bg-[#1E2940]">
+          <div className="flex items-center gap-2 text-xs text-[#3f4652]">
+            <span className="font-mono font-semibold text-emerald-700">{pct}%</span>
+            <div className="h-2 w-24 overflow-hidden rounded-full bg-[#EDE7DC]/80">
               <div
                 className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300"
                 style={{ width: `${pct}%` }}
@@ -161,13 +161,13 @@ export default function DeliverablesChecklist({
         </div>
 
         {errorMsg && (
-          <p className="text-xs text-rose-700 dark:text-rose-400" role="alert">
+          <p className="text-xs text-rose-700" role="alert">
             {errorMsg}
           </p>
         )}
 
         {deliverables.length === 0 ? (
-          <p className="py-8 text-center text-sm text-[#5e636b] dark:text-[#9CA6B8]">
+          <p className="py-8 text-center text-sm text-[#5e636b]">
             No deliverables yet. Add one above to start tracking.
           </p>
         ) : (
@@ -222,7 +222,7 @@ export default function DeliverablesChecklist({
                         ) : (
                           <p
                             className={`text-sm font-medium ${
-                              item.completed ? 'line-through text-[#5e636b] dark:text-[#7B8599]' : 'text-[#192231] dark:text-[#F2EFE8]'
+                              item.completed ? 'line-through text-[#5e636b]' : 'text-[#192231]'
                             }`}
                           >
                             {item.title}
@@ -237,7 +237,7 @@ export default function DeliverablesChecklist({
                                 setEditingId(item.id);
                                 setEditTitle(item.title);
                               }}
-                              className="rounded-lg p-1.5 text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/80 dark:hover:bg-[#23314D] hover:text-[#AC8E4C] dark:hover:text-[#D1B16A]"
+                              className="rounded-lg p-1.5 text-[#5e636b] hover:bg-[#EDE7DC]/80 hover:text-[#AC8E4C]"
                               aria-label={`Edit ${item.title}`}
                             >
                               <Pencil className="h-3.5 w-3.5" />
@@ -248,14 +248,14 @@ export default function DeliverablesChecklist({
                                 <button
                                   type="button"
                                   onClick={() => handleDelete(item.id)}
-                                  className="rounded bg-rose-500/20 px-2 py-1 text-[10px] font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-500/30"
+                                  className="rounded bg-rose-500/20 px-2 py-1 text-[10px] font-semibold text-rose-700 hover:bg-rose-500/30"
                                 >
                                   Confirm
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteId(null)}
-                                  className="rounded bg-[#EDE7DC]/80 dark:bg-[#23314D] px-2 py-1 text-[10px] text-[#3f4652] dark:text-[#CBD3E0]"
+                                  className="rounded bg-[#EDE7DC]/80 px-2 py-1 text-[10px] text-[#3f4652]"
                                 >
                                   Cancel
                                 </button>
@@ -264,7 +264,7 @@ export default function DeliverablesChecklist({
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(item.id)}
-                                className="rounded-lg p-1.5 text-[#5e636b] dark:text-[#9CA6B8] hover:bg-rose-500/15 hover:text-rose-700 dark:hover:text-rose-300"
+                                className="rounded-lg p-1.5 text-[#5e636b] hover:bg-rose-500/15 hover:text-rose-700"
                                 aria-label={`Delete ${item.title}`}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -275,8 +275,8 @@ export default function DeliverablesChecklist({
                       </div>
 
                       {item.evidence_quote && (
-                        <div className="flex items-start gap-1.5 text-xs text-[#5e636b] dark:text-[#9CA6B8] italic">
-                          <Quote className="h-3 w-3 shrink-0 text-emerald-500 dark:text-emerald-400 mt-0.5" />
+                        <div className="flex items-start gap-1.5 text-xs text-[#5e636b] italic">
+                          <Quote className="h-3 w-3 shrink-0 text-emerald-500 mt-0.5" />
                           <span>&ldquo;{item.evidence_quote}&rdquo;</span>
                         </div>
                       )}

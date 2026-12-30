@@ -58,14 +58,14 @@ export default function ProposalGenerator({
 
   return (
     <section className="glass-panel-elevated print-full rounded-2xl overflow-hidden animate-fade-in-up">
-      <div className="flex flex-col gap-3 border-b border-[#E6E1D6] dark:border-[#263248] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-[#E6E1D6] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#AC8E4C]/30 dark:border-[#C5A461]/35 bg-[#FAF6EC] dark:bg-[#1C273D] text-[#AC8E4C] dark:text-[#D1B16A]">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#AC8E4C]/30 bg-[#FAF6EC] text-[#AC8E4C]">
             <FileCheck className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
           </span>
           <div>
-            <h3 className="font-serif text-lg font-bold text-[#192231] dark:text-[#F2EFE8]">Client Proposal Generator</h3>
-            <p className="text-xs text-[#5e636b] dark:text-[#9CA6B8]">
+            <h3 className="font-serif text-lg font-bold text-[#192231]">Client Proposal Generator</h3>
+            <p className="text-xs text-[#5e636b]">
               Generated from your confirmed brief, deliverables, timeline, and cost estimate.
             </p>
           </div>

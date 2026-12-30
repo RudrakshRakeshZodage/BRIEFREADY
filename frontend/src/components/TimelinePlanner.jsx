@@ -53,25 +53,25 @@ export default function TimelinePlanner({ analysisId, confirmedTimeline, onTimel
 
   return (
     <section className="glass-panel-elevated rounded-2xl overflow-hidden animate-fade-in-up">
-      <div className="flex flex-col gap-2 border-b border-[#E6E1D6] dark:border-[#263248] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 border-b border-[#E6E1D6] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#AC8E4C]/30 dark:border-[#C5A461]/35 bg-[#FAF6EC] dark:bg-[#1C273D] text-[#AC8E4C] dark:text-[#D1B16A]">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#AC8E4C]/30 bg-[#FAF6EC] text-[#AC8E4C]">
             <CalendarRange className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
           </span>
-          <h3 className="font-serif text-lg font-bold text-[#192231] dark:text-[#F2EFE8]">Project Timeline Planner</h3>
+          <h3 className="font-serif text-lg font-bold text-[#192231]">Project Timeline Planner</h3>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {hasUserDeadline ? (
-            <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+            <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
               Client Deadline: {confirmedTimeline}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
               <Info className="h-3 w-3" />
               Suggested Plan (No client deadline confirmed)
             </span>
           )}
-          <span className="rounded-full bg-[#EDE7DC]/80 dark:bg-[#1E2940] px-2.5 py-0.5 text-[11px] font-mono text-[#192231] dark:text-[#F2EFE8]">
+          <span className="rounded-full bg-[#EDE7DC]/80 px-2.5 py-0.5 text-[11px] font-mono text-[#192231]">
             Total: {totalDays} days
           </span>
         </div>
@@ -84,7 +84,7 @@ export default function TimelinePlanner({ analysisId, confirmedTimeline, onTimel
           return (
             <div key={row.id} className="glass-card rounded-xl p-3 grid items-center gap-3 sm:grid-cols-12">
               <div className="sm:col-span-4 flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#192231] dark:text-[#F2EFE8]">{row.name}</span>
+                <span className="text-xs font-semibold text-[#192231]">{row.name}</span>
                 <div className="flex items-center gap-1.5">
                   <input
                     type="number"
@@ -94,12 +94,12 @@ export default function TimelinePlanner({ analysisId, confirmedTimeline, onTimel
                     className="glass-input w-14 rounded-md px-2 py-1 text-xs text-center font-mono"
                     aria-label={`${row.name} duration in days`}
                   />
-                  <span className="text-[11px] text-[#5e636b] dark:text-[#9CA6B8]">d</span>
+                  <span className="text-[11px] text-[#5e636b]">d</span>
                 </div>
               </div>
 
               <div className="sm:col-span-8">
-                <div className="h-5 w-full rounded-lg bg-[#F3EFE8]/90 dark:bg-[#101726] border border-[#E6E1D6] dark:border-[#29364E] relative overflow-hidden">
+                <div className="h-5 w-full rounded-lg bg-[#F3EFE8]/90 border border-[#E6E1D6] relative overflow-hidden">
                   <div
                     className={`h-full rounded-md ${row.color} opacity-85 transition-all duration-300`}
                     style={{ marginLeft: `${leftPct}%`, width: `${widthPct}%` }}

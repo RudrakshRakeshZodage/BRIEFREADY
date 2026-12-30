@@ -9,17 +9,6 @@
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M8 6a3 3 0 0 1 3-3h13.5L32 10.5V34a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V6Z' fill='%23192231'/%3E%3Cpath d='M24.5 3L32 10.5h-5.5a2 2 0 0 1-2-2V3Z' fill='%23AC8E4C'/%3E%3Ccircle cx='29' cy='29' r='7.5' fill='%23AC8E4C' stroke='%23F6F4EF' stroke-width='2'/%3E%3Cpath d='M26 29.1l2.1 2 4.2-4.2' stroke='%23fff' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"
     />
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem('briefready_theme');
-          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (saved === 'dark' || (!saved && prefersDark)) {
-            document.documentElement.classList.add('dark');
-          }
-        } catch (e) {}
-      })();
-    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -27,7 +16,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#F6F4EF] text-[#192231] dark:bg-[#0B111C] dark:text-[#F2EFE8] antialiased selection:bg-[#AC8E4C]/25 transition-colors duration-200">
+  <body class="bg-[#F6F4EF] text-[#192231] antialiased selection:bg-[#AC8E4C]/25">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

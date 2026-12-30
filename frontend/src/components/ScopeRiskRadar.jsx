@@ -1,9 +1,10 @@
-import { AlertOctagon, CheckCircle2, Quote, ShieldAlert } from 'lucide-react';
+import { AlertOctagon, CheckCircle2, ChevronDown, ChevronUp, Quote } from 'lucide-react';
+import { useState } from 'react';
 
 const SEVERITY_BADGES = {
-  CRITICAL: 'border-rose-300 bg-rose-100 text-rose-900',
-  HIGH: 'border-amber-300 bg-amber-100 text-amber-900',
-  MEDIUM: 'border-slate-300 bg-slate-100 text-slate-800',
+  CRITICAL: 'border-rose-400/40 bg-rose-500/15 text-rose-800',
+  HIGH: 'border-amber-400/40 bg-amber-500/15 text-amber-800',
+  MEDIUM: 'border-slate-400/30 bg-[#EDE7DC]/80 text-[#252B37]',
 };
 
 const CATEGORY_LABELS = {
@@ -15,14 +16,15 @@ const CATEGORY_LABELS = {
 };
 
 export default function ScopeRiskRadar({ riskAlerts }) {
+  const [expanded, setExpanded] = useState(true);
+
   if (!riskAlerts || riskAlerts.length === 0) {
     return (
-      <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs text-emerald-900">
-        <div className="flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+      <div className="glass-card flex items-center justify-between rounded-xl border-l-2 border-l-emerald-400 px-4 py-3 text-xs text-emerald-800 animate-fade-in-up">
+        <div className="flex items-center gap-2.5">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
           <span>
-            <strong>Scope Conflict Radar:</strong> No budget, timeline, or technical
-            contradictions detected in this request.
+            <strong className="text-[#252B37]">No Scope Conflicts Detected:</strong> Budget, timeline, and technical expectations appear consistent.
           </span>
         </div>
       </div>
@@ -32,67 +34,61 @@ export default function ScopeRiskRadar({ riskAlerts }) {
   return (
     <section
       aria-labelledby="risk-radar-heading"
-      className="rounded-xl border border-rose-200 bg-rose-50/40 p-4 shadow-sm sm:p-5"
+      className="glass-panel rounded-2xl border-rose-500/30 p-4 sm:p-5 animate-fade-in-up"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <AlertOctagon className="h-5 w-5 text-rose-600" aria-hidden="true" />
-          <h3 id="risk-radar-heading" className="text-sm font-bold text-slate-900">
-            Scope Risk &amp; Contradiction Radar ({riskAlerts.length} Alert
-            {riskAlerts.length === 1 ? '' : 's'})
-          </h3>
-        </div>
-        <span className="text-xs font-medium text-rose-800">
-          Resolve before sending a fixed-price quote
-        </span>
-      </div>
-
-      <div className="mt-3 grid gap-3 md:grid-cols-2">
-        {riskAlerts.map((alert) => (
-          <div
-            key={alert.id}
-            className="rounded-lg border border-rose-200 bg-white p-3.5 shadow-2xs"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-bold ${
-                  SEVERITY_BADGES[alert.severity] || SEVERITY_BADGES.MEDIUM
-                }`}
-              >
-                <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-                {alert.severity}
-              </span>
-              <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                {CATEGORY_LABELS[alert.category] || alert.category}
-              </span>
-              <span className="text-[11px] text-slate-400">
-                {alert.source === 'deterministic' ? 'Rule-Verified' : 'AI + Quote Verified'}
-              </span>
-            </div>
-
-            <h4 className="mt-2 text-sm font-semibold text-slate-900">{alert.title}</h4>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">{alert.description}</p>
-
-            {alert.evidence_quotes && alert.evidence_quotes.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {alert.evidence_quotes.map((q, idx) => (
-                  <span
-                    key={idx}
-                    className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-700"
-                  >
-                    <Quote className="h-2.5 w-2.5 text-slate-400" aria-hidden="true" />
-                    &ldquo;{q}&rdquo;
-                  </span>
-                ))}
-              </div>
-            )}
-
-            <p className="mt-2 rounded bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700">
-              <strong>Recommended action:</strong> {alert.recommendation}
-            </p>
+      <button
+        type="button"
+        onClick={() => setExpanded((prev) => !prev)}
+        className="flex w-full items-center justify-between gap-2 text-left"
+      >
+        <div className="flex items-center gap-2.5">
+          <div className="rounded-lg bg-rose-500/15 border border-rose-400/30 p-1.5 text-rose-700">
+            <AlertOctagon className="h-4 w-4" aria-hidden="true" />
           </div>
-        ))}
-      </div>
+          <div>
+            <h3 id="risk-radar-heading" className="text-sm font-bold text-[#252B37]">
+              Scope Risk Alerts ({riskAlerts.length})
+            </h3>
+            <p className="text-xs text-[#5e636b]">Potential contradictions or feasibility risks to address before quoting</p>
+          </div>
+        </div>
+        {expanded ? (
+          <ChevronUp className="h-4 w-4 text-[#5e636b]" />
+        ) : (
+          <ChevronDown className="h-4 w-4 text-[#5e636b]" />
+        )}
+      </button>
+
+      {expanded && (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {riskAlerts.map((alert, idx) => (
+            <div
+              key={alert.id || idx}
+              className="glass-card rounded-xl p-3.5 border-l-2 border-l-rose-400 space-y-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#252B37]">
+                  {CATEGORY_LABELS[alert.category] || alert.category || 'Scope Risk'}
+                </span>
+                <span
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                    SEVERITY_BADGES[alert.severity] || SEVERITY_BADGES.MEDIUM
+                  }`}
+                >
+                  {alert.severity || 'MEDIUM'}
+                </span>
+              </div>
+              <p className="text-xs text-[#3f4652] leading-relaxed">{alert.description}</p>
+              {alert.evidence_quote && (
+                <div className="flex items-start gap-1.5 rounded-lg bg-[#F3EFE8]/90 border border-[#BEAF92]/45 px-2.5 py-1.5 text-[11px] text-[#5e636b] italic">
+                  <Quote className="h-3 w-3 shrink-0 text-rose-400 mt-0.5" />
+                  <span>&ldquo;{alert.evidence_quote}&rdquo;</span>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

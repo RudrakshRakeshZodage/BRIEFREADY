@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, GitCommitHorizontal, Loader2, MessageSquareReply, Sparkles } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronUp, Loader2, MessageSquareReply, Sparkles } from 'lucide-react';
 import { SAMPLE_FOLLOWUP_REPLY } from '../data/sampleRequests';
 
 export default function FollowUpReplyPanel({
@@ -25,129 +25,103 @@ export default function FollowUpReplyPanel({
   return (
     <section
       aria-labelledby="followup-heading"
-      className="no-print rounded-xl border border-slate-200 bg-white shadow-sm"
+      className="no-print glass-panel rounded-2xl overflow-hidden animate-fade-in-up"
     >
       <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <MessageSquareReply className="h-4 w-4 text-blue-600" aria-hidden="true" />
-            <h3 id="followup-heading" className="text-sm font-semibold text-slate-900">
-              Closed-Loop Client Reply Resolver (Revision v{analysis.version})
-            </h3>
-            {analysis.revisions && analysis.revisions.length > 1 && (
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                Updated via Client Reply
-              </span>
-            )}
+        <div className="flex items-start gap-3">
+          <div className="rounded-lg bg-indigo-500/15 border border-indigo-400/30 p-2 text-indigo-300 mt-0.5">
+            <MessageSquareReply className="h-4 w-4" aria-hidden="true" />
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Paste the client&apos;s answer to your clarification questions to automatically upgrade{' '}
-            <code className="font-mono">To be confirmed</code> fields with new verbatim quotes.
-          </p>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 id="followup-heading" className="text-sm font-semibold text-[#252B37]">
+                Add Client Follow-Up Reply
+              </h3>
+              <span className="rounded-full bg-[#EDE7DC]/80 px-2 py-0.5 text-[11px] font-mono text-[#3f4652]">
+                v{analysis.version}
+              </span>
+              {analysis.revisions && analysis.revisions.length > 1 && (
+                <span className="rounded-full bg-emerald-500/15 border border-emerald-400/30 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                  Updated
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 text-xs text-[#5e636b]">
+              Got answers from your client? Paste their reply to automatically update <code className="text-[#8C7A5B]">To be confirmed</code> fields.
+            </p>
+          </div>
         </div>
 
         <button
           type="button"
-          onClick={() => setIsOpen((v) => !v)}
-          disabled={!canUseFollowUp}
-          title={
-            canUseFollowUp
-              ? 'Paste client follow-up reply'
-              : 'Enable SQLite session saving to track multi-round replies'
-          }
-          className="inline-flex items-center gap-1.5 self-start rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
+          onClick={() => setIsOpen((prev) => !prev)}
+          className="btn-secondary !py-2 !px-3.5 text-xs shrink-0"
         >
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{isOpen ? 'Hide Follow-Up Box' : 'Paste Client Reply (v1 → v2)'}</span>
+          <span>{isOpen ? 'Hide' : 'Paste Client Reply'}</span>
+          {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </button>
       </div>
 
-      {/* Revision History Strip */}
-      {analysis.revisions && analysis.revisions.length > 0 && (
-        <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {analysis.revisions.map((rev, idx) => (
-              <div key={rev.version} className="flex items-center gap-2">
-                <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs">
-                  <div className="flex items-center gap-1.5 font-semibold text-slate-900">
-                    <GitCommitHorizontal className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
-                    <span>
-                      v{rev.version} ({rev.source_type === 'initial' ? 'Initial' : 'Reply'})
-                    </span>
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-700">
-                      {rev.coverage_pct}% Ready
-                    </span>
-                  </div>
-                  <p className="mt-0.5 max-w-xs truncate text-[11px] text-slate-500" title={rev.summary_delta}>
-                    {rev.summary_delta}
-                  </p>
-                </div>
-                {idx < analysis.revisions.length - 1 && (
-                  <ArrowRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {isOpen && canUseFollowUp && (
-        <div className="border-t border-slate-200 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="followup-reply-input" className="text-xs font-semibold text-slate-700">
-              Client&apos;s Reply Message
-            </label>
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => setReplyText(SAMPLE_FOLLOWUP_REPLY)}
-              className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-            >
-              Load Sample Client Reply
-            </button>
-          </div>
-
-          <textarea
-            id="followup-reply-input"
-            rows={3}
-            value={replyText}
-            onChange={(e) => setReplyText(e.target.value)}
-            disabled={isSubmitting}
-            placeholder="Paste the client's reply answering your timeline, budget, asset ownership, or acceptance questions..."
-            className="mt-2 w-full rounded-lg border border-slate-300 bg-slate-50/50 p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
-          />
-
-          {error && (
-            <p role="alert" className="mt-2 text-xs font-medium text-rose-700">
-              {error}
+      {isOpen && (
+        <div className="border-t border-[#BEAF92]/45 bg-[#F3EFE8]/90 px-5 py-4 space-y-3 animate-fade-in-up">
+          {!canUseFollowUp ? (
+            <p className="text-xs text-amber-700">
+              Enable &ldquo;Save to Project History&rdquo; when running an analysis to use follow-up updates.
             </p>
-          )}
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[#3f4652]">Client&apos;s Reply Message</span>
+                <button
+                  type="button"
+                  onClick={() => setReplyText(SAMPLE_FOLLOWUP_REPLY)}
+                  className="inline-flex items-center gap-1 text-xs text-[#8C7A5B] hover:text-[#6e5f45] transition-colors"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  Load sample reply
+                </button>
+              </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-slate-500">
-              {redactPii
-                ? 'Privacy Shield ON: emails/phones/tokens masked before Groq.'
-                : 'Privacy Shield OFF.'}
-            </span>
-            <button
-              type="button"
-              disabled={isSubmitting || replyText.trim().length < 10}
-              onClick={handleSubmit}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                  <span>Resolving v{analysis.version + 1} Brief...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Merge Reply into Brief (v{analysis.version + 1})</span>
-                </>
+              <textarea
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                rows={4}
+                disabled={isSubmitting}
+                placeholder="Paste the client's follow-up email or message here..."
+                className="glass-input w-full rounded-xl p-3 text-sm evidence-scroll"
+              />
+
+              {error && (
+                <p className="text-xs text-rose-700" role="alert">
+                  {error}
+                </p>
               )}
-            </button>
-          </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11px] text-[#5e636b]">
+                  {redactPii ? 'Sensitive info masking enabled' : 'Masking disabled'}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={isSubmitting || replyText.trim().length < 10}
+                  className="btn-primary !py-2 !px-4 text-xs"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Updating Brief...
+                    </>
+                  ) : (
+                    <>
+                      <span>Update Scoping Brief</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </>
+                  )}
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
     </section>

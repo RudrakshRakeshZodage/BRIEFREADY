@@ -1,86 +1,125 @@
-import { Database, FileCheck2, FolderClock } from 'lucide-react';
+import { useState } from 'react';
+import { FileCheck2, FolderKanban, LayoutDashboard, Menu, Plus, X } from 'lucide-react';
 
 export default function Navbar({
   health,
-  savedCount,
+  savedCount = 0,
   onOpenSaved,
   onJumpToWorkspace,
 }) {
-  const isHealthy = health?.status === 'ok';
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const isOnline = health?.status === 'ok';
 
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-white shadow-sm">
-            <FileCheck2 className="h-5 w-5" aria-hidden="true" />
+    <header className="no-print sticky top-0 z-40 border-b border-[#BEAF92]/30 bg-[#FAF8F5]/85 backdrop-blur-2xl">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+        {/* Brand */}
+        <a href="#top" className="flex items-center gap-3 group">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#252B37] text-white shadow-sm transition-transform duration-200 group-hover:scale-105">
+            <FileCheck2 className="h-5 w-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-base font-bold tracking-tight text-slate-900">
-                BriefReady
-              </span>
-              <span className="hidden rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 sm:inline-block">
-                MVP v2
-              </span>
-            </div>
-            <p className="hidden text-xs text-slate-500 sm:block">
-              Evidence-Backed AI Project Scoping Assistant
-            </p>
-          </div>
-        </div>
-
-        <nav className="flex items-center gap-2 sm:gap-3" aria-label="Primary Navigation">
-          <div
-            className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600 md:flex"
-            title={
-              health
-                ? `API: ${health.status} | Model: ${health.primary_model} | SQLite: ${
-                    health.database_connected ? 'Connected' : 'Unavailable'
-                  }`
-                : 'Checking backend connectivity'
-            }
-          >
-            <span
-              className={`h-2 w-2 rounded-full ${
-                health === null
-                  ? 'bg-slate-400'
-                  : isHealthy && health.groq_configured
-                  ? 'bg-emerald-500'
-                  : 'bg-amber-500'
-              }`}
-            />
-            <Database className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-            <span>
-              {health === null
-                ? 'Connecting...'
-                : health.database_connected
-                ? 'SQLite + Groq Ready'
-                : 'Degraded'}
+          <div className="flex items-center gap-2.5">
+            <span className="text-base font-bold tracking-tight text-[#252B37]">BriefReady</span>
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#BEAF92]/40 bg-white/80 px-2.5 py-0.5 text-[11px] font-medium text-[#5e636b]">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isOnline ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-amber-400'
+                }`}
+              />
+              {isOnline ? 'Online' : 'Connecting'}
             </span>
           </div>
+        </a>
 
+        {/* Desktop Nav */}
+        <nav className="hidden md:flex items-center gap-1.5">
+          <a
+            href="#dashboard"
+            className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#5e636b] hover:bg-[#BEAF92]/15 hover:text-[#252B37] transition-colors"
+          >
+            <LayoutDashboard className="h-4 w-4 text-[#8C7A5B]" />
+            <span>Dashboard</span>
+          </a>
           <button
             type="button"
             onClick={onOpenSaved}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#5e636b] hover:bg-[#BEAF92]/15 hover:text-[#252B37] transition-colors"
           >
-            <FolderClock className="h-4 w-4 text-slate-500" aria-hidden="true" />
-            <span>Saved Briefs</span>
-            <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-800">
-              {savedCount}
-            </span>
+            <FolderKanban className="h-4 w-4 text-[#8C7A5B]" />
+            <span>Projects</span>
+            {savedCount > 0 && (
+              <span className="rounded-full bg-[#8C7A5B]/15 border border-[#8C7A5B]/30 px-2 py-0.5 text-xs font-semibold text-[#252B37]">
+                {savedCount}
+              </span>
+            )}
           </button>
+        </nav>
 
+        {/* Desktop CTA */}
+        <div className="hidden md:flex items-center gap-3">
           <button
             type="button"
             onClick={onJumpToWorkspace}
-            className="inline-flex items-center rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-1"
+            className="btn-primary !py-2 !px-4 text-xs sm:text-sm"
           >
-            Analyse Request
+            <Plus className="h-4 w-4" />
+            New Brief
           </button>
-        </nav>
+        </div>
+
+        {/* Mobile Menu Toggle */}
+        <button
+          type="button"
+          onClick={() => setMobileOpen((prev) => !prev)}
+          className="md:hidden rounded-lg border border-white/10 bg-white/[0.05] p-2 text-slate-200 hover:bg-white/[0.1]"
+          aria-label="Toggle navigation menu"
+        >
+          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
       </div>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="md:hidden border-t border-white/10 bg-[#080F22]/95 backdrop-blur-xl px-4 py-4 space-y-2 animate-fade-in-up">
+          <a
+            href="#dashboard"
+            onClick={() => setMobileOpen(false)}
+            className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-200 hover:bg-white/[0.06]"
+          >
+            <LayoutDashboard className="h-4 w-4 text-slate-400" />
+            Dashboard
+          </a>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              onOpenSaved();
+            }}
+            className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium text-slate-200 hover:bg-white/[0.06]"
+          >
+            <span className="flex items-center gap-2">
+              <FolderKanban className="h-4 w-4 text-cyan-400" />
+              Projects
+            </span>
+            {savedCount > 0 && (
+              <span className="rounded-full bg-indigo-500/25 px-2 py-0.5 text-xs text-indigo-200">
+                {savedCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              onJumpToWorkspace();
+            }}
+            className="btn-primary w-full mt-2"
+          >
+            <Plus className="h-4 w-4" />
+            New Brief
+          </button>
+        </div>
+      )}
     </header>
   );
 }

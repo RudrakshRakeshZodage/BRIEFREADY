@@ -64,170 +64,166 @@ export default function RequestInputPanel({
   };
 
   return (
-    <section className="no-print glass-panel-elevated rounded-2xl p-5 sm:p-7 relative overflow-hidden">
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-blue-400/50 to-transparent" />
-
-      {/* Header + Example Prompts */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-4">
+    <div
+      id="workspace-intake"
+      className="no-print glass-panel-elevated rounded-2xl p-6 sm:p-7"
+    >
+      {/* Card Eyebrow & Serif Title */}
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-[#252B37] tracking-tight">
-            Client Project Request
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#AC8E4C] dark:text-[#D1B16A]">
+            Start Scoping
+          </p>
+          <h2 className="mt-1 font-serif text-xl font-bold text-[#192231] dark:text-[#F2EFE8] sm:text-2xl">
+            Analyse your project request
           </h2>
-          <p className="text-xs sm:text-sm text-[#5e636b] mt-0.5">
-            Paste an email, Slack thread, or chat message to extract confirmed scope and missing details.
+          <p className="mt-1 text-xs text-[#575B63] dark:text-[#A4AEBF]">
+            Paste an email, Slack, or WhatsApp message and get a verified brief in seconds.
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-medium uppercase tracking-wider text-[#5e636b]">
-            Examples:
-          </span>
-          {SAMPLE_REQUESTS.map((sample) => (
-            <button
-              key={sample.id}
-              type="button"
-              disabled={isAnalyzing}
-              onClick={() => onSelectSample(sample.text)}
-              className="rounded-lg border border-[#BEAF92]/45 bg-[#EDE7DC]/70 px-2.5 py-1.5 text-xs font-medium text-[#3f4652] hover:border-cyan-400/40 hover:bg-cyan-500/10 hover:text-[#6e5f45] disabled:opacity-50 transition-all"
-            >
-              {sample.label}
-            </button>
-          ))}
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#AC8E4C]/30 dark:border-[#C5A461]/35 bg-[#FAF6EC] dark:bg-[#1C273D] text-[#AC8E4C] dark:text-[#D1B16A]">
+          <Sparkles className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
         </div>
       </div>
 
-      {/* Textarea */}
-      <div className="relative">
+      {/* Quick Sample Chips */}
+      <div className="mt-4 flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-medium text-[#787C85] dark:text-[#8E98AC] mr-1">Samples:</span>
+        {SAMPLE_REQUESTS.map((sample) => (
+          <button
+            key={sample.id}
+            type="button"
+            disabled={isAnalyzing}
+            onClick={() => onSelectSample(sample.text)}
+            className="rounded-lg border border-[#E6E1D6] dark:border-[#2A374E] bg-[#FAF9F6] dark:bg-[#192338] px-2.5 py-1 text-[11px] font-medium text-[#4A505C] dark:text-[#CBD3E0] hover:border-[#AC8E4C] dark:hover:border-[#C5A461] hover:text-[#192231] dark:hover:text-[#F2EFE8] disabled:opacity-50 transition-colors"
+          >
+            {sample.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Soft Filled Textarea */}
+      <div className="mt-3.5">
         <textarea
           ref={inputRef}
+          id="client-request-input"
           value={rawText}
           onChange={(e) => onChangeText(e.target.value)}
           onKeyDown={handleKeyDown}
           disabled={isAnalyzing}
-          rows={6}
-          placeholder="Paste your client's project request here... (e.g., 'Hey, we need a modern website for our cafe with a menu and booking form. Launch ASAP.')"
-          className="glass-input w-full rounded-xl p-4 text-sm leading-relaxed resize-y min-h-[150px] evidence-scroll disabled:opacity-60"
+          rows={5}
+          placeholder="Paste client message here (e.g., 'Build a modern website for our restaurant. We need a menu and contact page. Launch ASAP.')"
+          className="glass-input w-full rounded-xl p-3.5 text-sm leading-relaxed resize-y min-h-[132px] evidence-scroll disabled:opacity-60"
           aria-label="Client project request text"
         />
 
-        {/* Character count */}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-3">
+        <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#787C85] dark:text-[#9CA6B8]">
+          <div className="flex items-center gap-2.5">
             <span
               className={`font-mono ${
                 isOverLimit
-                  ? 'text-rose-400 font-semibold'
+                  ? 'text-rose-600 dark:text-rose-400 font-semibold'
                   : isTooShort
-                  ? 'text-amber-400'
-                  : 'text-[#5e636b]'
+                  ? 'text-amber-700 dark:text-amber-300'
+                  : 'text-[#787C85] dark:text-[#9CA6B8]'
               }`}
             >
               {rawLen.toLocaleString()} / {MAX_CHARS.toLocaleString()} chars
             </span>
-            {isTooShort && (
-              <span className="text-amber-700">Enter at least {MIN_CHARS} characters</span>
-            )}
-            {isOverLimit && (
-              <span className="text-rose-700">Exceeds maximum length</span>
-            )}
+            {isTooShort && <span className="text-amber-700 dark:text-amber-300">Min {MIN_CHARS} chars</span>}
+            {isOverLimit && <span className="text-rose-600 dark:text-rose-400">Exceeds limit</span>}
           </div>
 
-          <span className="hidden sm:inline text-[#5e636b]">
-            Press <kbd className="rounded bg-[#EDE7DC]/80 px-1.5 py-0.5 text-[11px] text-[#3f4652]">Ctrl</kbd> +{' '}
-            <kbd className="rounded bg-[#EDE7DC]/80 px-1.5 py-0.5 text-[11px] text-[#3f4652]">Enter</kbd> to analyse
-          </span>
-        </div>
-      </div>
-
-      {/* PII Warning if detected */}
-      {detectedPii.total > 0 && redactPii && (
-        <div className="mt-3 flex items-center gap-2 rounded-xl border border-cyan-500/25 bg-cyan-500/10 px-3.5 py-2 text-xs text-[#6e5f45]">
-          <Shield className="h-4 w-4 shrink-0 text-cyan-400" />
-          <span>
-            Privacy protection active: {detectedPii.total} sensitive item{detectedPii.total > 1 ? 's' : ''} (email, phone, or key) will be masked before analysis.
-          </span>
-        </div>
-      )}
-
-      {/* Error Banner */}
-      {error && (
-        <div
-          role="alert"
-          className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-800"
-        >
-          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Loading Progress */}
-      {isAnalyzing && (
-        <div className="mt-4 flex items-center gap-3 rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-sm text-blue-200 animate-fade-in-up">
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-cyan-400" />
-          <span className="font-medium">{LOADING_STAGES[stageIdx]}</span>
-        </div>
-      )}
-
-      {/* Footer Controls */}
-      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-[#BEAF92]/45 pt-4">
-        <div className="flex flex-wrap items-center gap-4 text-xs text-[#3f4652]">
-          <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={saveToHistory}
-              onChange={(e) => onToggleSave(e.target.checked)}
-              disabled={isAnalyzing}
-              className="h-4 w-4 rounded border-[#BEAF92]/45 bg-slate-900 text-cyan-500 focus:ring-cyan-500/30"
-            />
-            <Bookmark className="h-3.5 w-3.5 text-[#5e636b]" />
-            <span>Save to Project History</span>
-          </label>
-
-          <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={redactPii}
-              onChange={(e) => onToggleRedactPii(e.target.checked)}
-              disabled={isAnalyzing}
-              className="h-4 w-4 rounded border-[#BEAF92]/45 bg-slate-900 text-cyan-500 focus:ring-cyan-500/30"
-            />
-            <Shield className="h-3.5 w-3.5 text-[#5e636b]" />
-            <span>Mask sensitive info</span>
-          </label>
-        </div>
-
-        <div className="flex items-center gap-2.5">
           {rawText.length > 0 && (
             <button
               type="button"
               onClick={onClear}
               disabled={isAnalyzing}
-              className="btn-secondary !py-2 !px-3.5 text-xs"
+              className="inline-flex items-center gap-1 text-[#787C85] dark:text-[#9CA6B8] hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
             >
-              <Trash2 className="h-3.5 w-3.5" />
-              Clear
+              <Trash2 className="h-3 w-3" />
+              <span>Clear</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={onSubmit}
-            disabled={!canSubmit}
-            className="btn-primary px-5 py-2.5 text-sm"
-          >
-            {isAnalyzing ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Analysing...
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4" />
-                Analyse Request
-              </>
-            )}
-          </button>
         </div>
       </div>
-    </section>
+
+      {detectedPii.total > 0 && redactPii && (
+        <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-[#AC8E4C]/35 bg-[#FAF6EC] dark:bg-[#1C273D] px-3 py-2 text-xs text-[#6B572B] dark:text-[#E6D2A2]">
+          <Shield className="h-3.5 w-3.5 shrink-0 text-[#AC8E4C] dark:text-[#D1B16A]" />
+          <span>
+            Privacy Shield: {detectedPii.total} sensitive item{detectedPii.total > 1 ? 's' : ''}{' '}
+            will be masked before sending to Groq.
+          </span>
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="mt-3 flex items-start gap-2 rounded-lg border border-rose-200 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-500/10 px-3 py-2.5 text-xs text-rose-800 dark:text-rose-200"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {isAnalyzing && (
+        <div className="mt-3 flex items-center gap-2.5 rounded-lg border border-[#E6E1D6] dark:border-[#2A374E] bg-[#FAF9F6] dark:bg-[#192338] px-3 py-2.5 text-xs text-[#192231] dark:text-[#F2EFE8]">
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#AC8E4C] dark:text-[#D1B16A]" />
+          <span className="font-medium">{LOADING_STAGES[stageIdx]}</span>
+        </div>
+      )}
+
+      {/* Gold Full-Width Primary CTA */}
+      <button
+        type="button"
+        onClick={onSubmit}
+        disabled={!canSubmit}
+        className="btn-gold mt-4 w-full"
+      >
+        {isAnalyzing ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            <span>Analysing Request...</span>
+          </>
+        ) : (
+          <>
+            <Sparkles className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+            <span>Analyse Project Request</span>
+          </>
+        )}
+      </button>
+
+      {/* Subtle Toggles + Privacy Note */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#787C85] dark:text-[#9CA6B8]">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={saveToHistory}
+              onChange={(e) => onToggleSave(e.target.checked)}
+              disabled={isAnalyzing}
+              className="h-3.5 w-3.5 rounded border-[#D4CEC2] dark:border-[#32415C] bg-white dark:bg-[#192338] text-[#AC8E4C] dark:text-[#C2A15B] focus:ring-[#AC8E4C]/30"
+            />
+            <Bookmark className="h-3 w-3 text-[#AC8E4C] dark:text-[#D1B16A]" aria-hidden="true" />
+            <span>Save to SQLite</span>
+          </label>
+
+          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={redactPii}
+              onChange={(e) => onToggleRedactPii(e.target.checked)}
+              disabled={isAnalyzing}
+              className="h-3.5 w-3.5 rounded border-[#D4CEC2] dark:border-[#32415C] bg-white dark:bg-[#192338] text-[#AC8E4C] dark:text-[#C2A15B] focus:ring-[#AC8E4C]/30"
+            />
+            <Shield className="h-3 w-3 text-[#787C85] dark:text-[#9CA6B8]" />
+            <span>Mask PII</span>
+          </label>
+        </div>
+        <span>Processed via Groq API</span>
+      </div>
+    </div>
   );
 }

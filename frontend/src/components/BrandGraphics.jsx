@@ -1,3 +1,39 @@
+export function BriefReadyLogo({ className = 'h-8 w-8' }) {
+  return (
+    <svg viewBox="0 0 40 40" fill="none" className={className} aria-hidden="true">
+      {/* Document body with folded editorial corner */}
+      <path
+        d="M8 6C8 4.34315 9.34315 3 11 3H24.5L32 10.5V34C32 35.6569 30.6569 37 29 37H11C9.34315 37 8 35.6569 8 34V6Z"
+        fill="#192231"
+        stroke="#AC8E4C"
+        strokeOpacity="0.45"
+        strokeWidth="1.2"
+      />
+      <path
+        d="M24.5 3L32 10.5H26.5C25.3954 10.5 24.5 9.60457 24.5 8.5V3Z"
+        fill="#AC8E4C"
+      />
+      {/* Editorial quotation marks ("Quote what's confirmed") */}
+      <path
+        d="M14.2 14.5C14.2 12.6 15.5 11.4 17.3 11.2V12.8C16.4 13 16 13.5 16 14.3H17.3V17.4H14.2V14.5ZM19.2 14.5C19.2 12.6 20.5 11.4 22.3 11.2V12.8C21.4 13 21 13.5 21 14.3H22.3V17.4H19.2V14.5Z"
+        fill="#AC8E4C"
+      />
+      {/* Brief summary lines */}
+      <rect x="13.5" y="21" width="12.5" height="2" rx="1" fill="#F6F4EF" fillOpacity="0.9" />
+      <rect x="13.5" y="25.5" width="8.5" height="2" rx="1" fill="#F6F4EF" fillOpacity="0.55" />
+      {/* Gold Verification Seal */}
+      <circle cx="29" cy="29" r="7.5" fill="#AC8E4C" stroke="#F6F4EF" strokeWidth="2" />
+      <path
+        d="M26 29.1L28.1 31.1L32.3 26.9"
+        stroke="#FFFFFF"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function HeroWorkflowIllustration() {
   return (
     <svg

@@ -1,100 +1,250 @@
-import { ArrowRight, Calculator, CalendarRange, CheckCircle2, FileText, FolderKanban, ShieldCheck } from 'lucide-react';
+import { BookmarkCheck, History, RefreshCw, ShieldAlert, Sparkles } from 'lucide-react';
+import { BriefReadyLogo } from './BrandGraphics';
 
-export default function LandingHero({ onStartAnalysis, onOpenProjects, onLoadRestaurantSample }) {
+const CAPABILITY_TAGS = [
+  'Confirmed Scope',
+  'Verbatim Quotes',
+  'Unclear Wording',
+  'Missing Gaps',
+  'Deliverables',
+  'Client Questions',
+  'Risk Radar',
+  'Export Brief',
+];
+
+export default function LandingHero({
+  intakeCard,
+  onStartAnalysis,
+  onOpenProjects,
+  onLoadRestaurantSample,
+}) {
   return (
-    <section id="top" className="no-print relative overflow-hidden border-b border-white/10">
-      <div className="relative mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 text-center">
-        <div className="relative overflow-hidden rounded-3xl border border-white/20 shadow-[0_20px_60px_rgba(2,6,23,0.55)] px-6 py-12 sm:px-12 sm:py-16">
-          {/* Bright, sharp hero background image */}
-          <div
-            className="pointer-events-none absolute inset-0 bg-cover bg-center bg-no-repeat brightness-105 contrast-105"
-            style={{ backgroundImage: "url('/bg-freelance.jpg')" }}
-          />
-          {/* Subtle gradient scrim for crisp text readability without washing out the image */}
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/55 via-slate-950/40 to-slate-950/65" />
-
-          <div className="relative z-10 space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-slate-950/50 backdrop-blur-md px-3.5 py-1.5 text-xs font-medium text-white shadow-sm">
-              <ShieldCheck className="h-3.5 w-3.5 text-cyan-300" />
-              Built for Freelancers &amp; Small Product Teams
-            </div>
-
-            <h1 className="mx-auto max-w-3xl text-3xl font-extrabold tracking-tight text-white sm:text-5xl lg:leading-[1.12] drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)]">
-              Every Great Project Starts With a{' '}
-              <span className="bg-gradient-to-r from-cyan-200 via-blue-300 to-indigo-200 bg-clip-text text-transparent">
-                Clear Brief.
-              </span>
-            </h1>
-
-            <p className="mx-auto max-w-2xl text-base text-slate-100 sm:text-lg leading-relaxed drop-shadow-[0_1px_8px_rgba(0,0,0,0.7)]">
-              Turn vague client conversations into clear requirements, actionable deliverables, and professional project plans.
-            </p>
-
-            <div className="flex flex-wrap items-center justify-center gap-3.5 pt-2">
-              <button type="button" onClick={onStartAnalysis} className="btn-primary px-6 py-3 text-sm sm:text-base shadow-[0_8px_28px_rgba(37,99,235,0.5)]">
-                <span>Start a New Brief</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-              <button type="button" onClick={onOpenProjects} className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950/65 backdrop-blur-md border border-white/25 px-5 py-3 text-sm sm:text-base font-medium text-white hover:bg-slate-950/80 transition-all">
-                <FolderKanban className="h-4 w-4 text-cyan-300" />
-                <span>View My Projects</span>
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-2 text-xs text-slate-100 drop-shadow-[0_1px_6px_rgba(0,0,0,0.7)]">
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
-                Quote-verified requirements
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-cyan-300" />
-                Cost, timeline &amp; proposal tools
-              </span>
-              <button
-                type="button"
-                onClick={onLoadRestaurantSample}
-                className="text-cyan-200 hover:text-white underline underline-offset-4 font-medium transition-colors"
-              >
-                Load sample request →
-              </button>
-            </div>
+    <section id="top" className="no-print relative overflow-hidden">
+      <div className="mx-auto max-w-6xl px-4 pt-8 pb-10 sm:px-6 sm:pt-10 lg:px-8">
+        {/* Top Centered Emblem + Rule Divider */}
+        <div className="text-center">
+          <BriefReadyLogo className="mx-auto h-9 w-9" />
+          <div className="mt-3 flex items-center justify-center gap-4">
+            <span className="hidden h-px w-28 bg-[#DFD9CC] dark:bg-[#2A374E] sm:block" />
+            <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.28em] text-[#192231] dark:text-[#ECE8DF]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#AC8E4C] dark:bg-[#C5A461]" />
+              Evidence-Backed Scoping
+              <span className="h-1.5 w-1.5 rounded-full bg-[#AC8E4C] dark:bg-[#C5A461]" />
+            </span>
+            <span className="hidden h-px w-28 bg-[#DFD9CC] dark:bg-[#2A374E] sm:block" />
           </div>
         </div>
 
-        {/* Compact Value Showcase */}
-        <div className="mt-10 grid gap-4 sm:grid-cols-3 text-left">
-          <div className="glass-panel rounded-xl p-4 flex items-start gap-3">
-            <div className="rounded-lg bg-emerald-500/15 border border-emerald-400/25 p-2 text-emerald-300">
-              <FileText className="h-4 w-4" />
+        {/* Editorial 2-Column Hero */}
+        <div className="mt-10 grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
+          {/* Left Editorial Pitch */}
+          <div className="lg:col-span-6 space-y-5">
+            <h1 className="font-serif text-4xl font-bold tracking-tight text-[#192231] dark:text-[#F2EFE8] sm:text-5xl lg:text-[52px] lg:leading-[1.08]">
+              Every great project deserves its{' '}
+              <span className="text-[#AC8E4C] dark:text-[#D1B16A]">clear brief.</span>
+            </h1>
+
+            <p className="text-[15px] leading-relaxed text-[#575B63] dark:text-[#A4AEBF] sm:text-base">
+              Freelancers and small teams routinely receive incomplete requests over WhatsApp,
+              Slack, and email. BriefReady separates what is explicitly{' '}
+              <strong className="font-semibold text-[#192231] dark:text-[#F2EFE8]">Confirmed</strong> from{' '}
+              <strong className="font-semibold text-[#192231] dark:text-[#F2EFE8]">Unclear</strong> wording and{' '}
+              <strong className="font-semibold text-[#192231] dark:text-[#F2EFE8]">Missing</strong> decisions—citing
+              exact quotes so nothing is silently guessed.
+            </p>
+
+            <p className="text-[15px] leading-relaxed text-[#575B63] dark:text-[#A4AEBF]">
+              Quote what&apos;s confirmed. Flag what&apos;s missing.{' '}
+              <button
+                type="button"
+                onClick={onLoadRestaurantSample}
+                className="font-semibold text-[#192231] dark:text-[#F2EFE8] underline decoration-[#AC8E4C] underline-offset-4 hover:text-[#AC8E4C] dark:hover:text-[#D1B16A] transition-colors"
+              >
+                Try the restaurant example.
+              </button>
+            </p>
+
+            {/* Diamond-Separated Tag Strip */}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-[13px] font-medium text-[#3A414E] dark:text-[#CBD3E0]">
+              {CAPABILITY_TAGS.map((tag) => (
+                <span key={tag} className="inline-flex items-center gap-1.5">
+                  <span className="text-[10px] text-[#AC8E4C] dark:text-[#D1B16A]" aria-hidden="true">
+                    ◆
+                  </span>
+                  <span>{tag}</span>
+                </span>
+              ))}
             </div>
-            <div>
-              <h3 className="text-sm font-semibold text-[#252B37]">Evidence-Backed Scoping</h3>
-              <p className="mt-1 text-xs text-[#5e636b] leading-relaxed">
-                Separate confirmed facts from vague wishes and missing decisions before you quote.
+
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={onStartAnalysis}
+                className="btn-primary !rounded-lg text-xs sm:text-sm"
+              >
+                Analyse Your Project Request
+              </button>
+              <button
+                type="button"
+                onClick={onOpenProjects}
+                className="btn-secondary !rounded-lg text-xs sm:text-sm"
+              >
+                <History className="h-3.5 w-3.5 text-[#AC8E4C] dark:text-[#D1B16A]" aria-hidden="true" />
+                <span>Saved Projects</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Right Elevated Request Card */}
+          <div className="lg:col-span-6">{intakeCard}</div>
+        </div>
+
+        {/* Section 2: "One workspace for every side of the brief." */}
+        <div className="mt-16 border-t border-[#E6E1D6] dark:border-[#263248] pt-12 grid gap-8 lg:grid-cols-12 lg:items-center">
+          <div className="lg:col-span-6">
+            <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#AC8E4C] dark:text-[#D1B16A]">
+              <span className="h-3.5 w-[2px] bg-[#AC8E4C] dark:bg-[#D1B16A]" />
+              Who It&apos;s For
+            </p>
+            <h2 className="mt-2 font-serif text-3xl font-bold tracking-tight text-[#192231] dark:text-[#F2EFE8] sm:text-4xl lg:leading-[1.14]">
+              One place for every side of the brief.
+            </h2>
+          </div>
+          <div className="lg:col-span-6">
+            <p className="text-[15px] leading-relaxed text-[#575B63] dark:text-[#A4AEBF]">
+              Solo freelancers need safe quotes before committing. UI/UX designers need subjective
+              adjectives like &ldquo;modern&rdquo; or &ldquo;clean&rdquo; flagged early. Small
+              agencies need an audit trail of verbatim client quotes before handoff. BriefReady
+              keeps everyone aligned from message one.
+            </p>
+          </div>
+        </div>
+
+        {/* Section 3: "Here's how it works" + 4-Item Card + Curved Arrow */}
+        <div id="how-it-works" className="mt-16 pt-4">
+          <div className="relative flex items-center gap-3">
+            <svg
+              viewBox="0 0 64 52"
+              fill="none"
+              className="hidden sm:block h-11 w-12 -ml-4 text-[#AC8E4C]/70 dark:text-[#D1B16A]/70 shrink-0"
+              aria-hidden="true"
+            >
+              <path
+                d="M4 44C14 44 26 30 34 18C38 12 46 10 56 11M56 11L48 5M56 11L50 19"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <h3 className="text-xl font-medium tracking-tight text-[#AC8E4C] dark:text-[#D1B16A] sm:text-2xl">
+              Here&apos;s how it works
+            </h3>
+          </div>
+
+          <div className="mt-6 grid items-center gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-6 rounded-2xl border border-[#E6E1D6] dark:border-[#263248] bg-white dark:bg-[#121A2A] p-6 shadow-[0_14px_40px_rgba(25,34,49,0.05)] dark:shadow-[0_16px_44px_rgba(0,0,0,0.45)] space-y-5 transition-colors">
+              <div className="flex items-start gap-3.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#AC8E4C]/30 dark:border-[#C5A461]/35 bg-[#FAF6EC] dark:bg-[#1C273D] text-[#AC8E4C] dark:text-[#D1B16A]">
+                  <Sparkles className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-semibold text-[#192231] dark:text-[#F2EFE8]">
+                    Verbatim Quote Traceability:
+                  </h4>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#575B63] dark:text-[#A4AEBF]">
+                    Every confirmed and unclear item links directly to a verified substring in the
+                    original client request—click any card to spotlight its source.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#AC8E4C]/30 dark:border-[#C5A461]/35 bg-[#FAF6EC] dark:bg-[#1C273D] text-[#AC8E4C] dark:text-[#D1B16A]">
+                  <BookmarkCheck className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-semibold text-[#192231] dark:text-[#F2EFE8]">
+                    No-Assumption Briefs &amp; Checklists:
+                  </h4>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#575B63] dark:text-[#A4AEBF]">
+                    Unresolved timelines, budgets, and acceptance criteria stay deterministically
+                    marked <code className="text-[#9A7D41] dark:text-[#D1B16A]">To be confirmed</code>.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#AC8E4C]/30 dark:border-[#C5A461]/35 bg-[#FAF6EC] dark:bg-[#1C273D] text-[#AC8E4C] dark:text-[#D1B16A]">
+                  <ShieldAlert className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-semibold text-[#192231] dark:text-[#F2EFE8]">
+                    Prioritised Questions &amp; Risk Radar:
+                  </h4>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#575B63] dark:text-[#A4AEBF]">
+                    Surface CRITICAL, HIGH, and MEDIUM follow-up questions plus budget or timeline
+                    contradictions before quoting.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#AC8E4C]/30 dark:border-[#C5A461]/35 bg-[#FAF6EC] dark:bg-[#1C273D] text-[#AC8E4C] dark:text-[#D1B16A]">
+                  <RefreshCw className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-semibold text-[#192231] dark:text-[#F2EFE8]">
+                    Closed-Loop Reply Updates &amp; SQLite History:
+                  </h4>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#575B63] dark:text-[#A4AEBF]">
+                    Paste client replies later to upgrade{' '}
+                    <code className="text-[#9A7D41] dark:text-[#D1B16A]">To be confirmed</code>{' '}
+                    fields into verified scope and save every edit locally.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-6 space-y-4 text-[15px] leading-relaxed text-[#4A505C] dark:text-[#A4AEBF]">
+              <p>
+                BriefReady pairs structured AI extraction with deterministic Python verification so
+                speed never comes at the cost of invented requirements. Unverified claims are
+                automatically downgraded for human review.
+              </p>
+              <p>
+                Once verified, edit your project brief directly, track confirmed deliverables,
+                estimate cost and timeline, and copy a client-ready proposal or clarification email
+                in seconds.
               </p>
             </div>
           </div>
-          <div className="glass-panel rounded-xl p-4 flex items-start gap-3">
-            <div className="rounded-lg bg-blue-500/15 border border-blue-400/25 p-2 text-blue-300">
-              <Calculator className="h-4 w-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-[#252B37]">Budget &amp; Timeline Planning</h3>
-              <p className="mt-1 text-xs text-[#5e636b] leading-relaxed">
-                Build editable cost estimates and visual project timelines grounded in confirmed scope.
-              </p>
-            </div>
-          </div>
-          <div className="glass-panel rounded-xl p-4 flex items-start gap-3">
-            <div className="rounded-lg bg-cyan-500/15 border border-cyan-400/25 p-2 text-cyan-300">
-              <CalendarRange className="h-4 w-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-[#252B37]">Proposals &amp; Scope Control</h3>
-              <p className="mt-1 text-xs text-[#5e636b] leading-relaxed">
-                Generate client-ready proposals and track mid-project scope changes against the original brief.
-              </p>
-            </div>
+
+          {/* Centered Closing Display Headline with Gold Loop SVG */}
+          <div className="relative mt-14 flex flex-col items-center justify-center text-center">
+            <h2 className="font-serif text-3xl font-bold tracking-tight text-[#192231] dark:text-[#F2EFE8] sm:text-4xl">
+              See how it{' '}
+              <span className="relative inline-block px-2">
+                works
+                <svg
+                  viewBox="0 0 130 48"
+                  fill="none"
+                  className="pointer-events-none absolute -inset-x-2 -inset-y-1 h-[115%] w-[112%] text-[#AC8E4C] dark:text-[#D1B16A]"
+                  aria-hidden="true"
+                >
+                  <ellipse
+                    cx="65"
+                    cy="24"
+                    rx="58"
+                    ry="18"
+                    transform="rotate(-4 65 24)"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                  />
+                </svg>
+              </span>{' '}
+              for you
+            </h2>
           </div>
         </div>
       </div>

@@ -26,9 +26,9 @@ function classifyChange(text, brief) {
 }
 
 const STATUS_BADGES = {
-  Accepted: 'border-emerald-400/30 bg-emerald-500/15 text-emerald-700',
-  Rejected: 'border-rose-400/30 bg-rose-500/15 text-rose-700',
-  'Needs Discussion': 'border-amber-400/30 bg-amber-500/15 text-amber-700',
+  Accepted: 'border-emerald-400/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+  Rejected: 'border-rose-400/30 bg-rose-500/15 text-rose-700 dark:text-rose-300',
+  'Needs Discussion': 'border-amber-400/30 bg-amber-500/15 text-amber-700 dark:text-amber-300',
 };
 
 export default function ScopeChangeTracker({ analysisId, brief }) {
@@ -78,12 +78,14 @@ export default function ScopeChangeTracker({ analysisId, brief }) {
 
   return (
     <section className="glass-panel-elevated rounded-2xl overflow-hidden animate-fade-in-up">
-      <div className="border-b border-[#BEAF92]/45 px-5 py-4">
+      <div className="border-b border-[#E6E1D6] dark:border-[#263248] px-5 py-4">
         <div className="flex items-center gap-2.5">
-          <GitCompare className="h-4 w-4 text-cyan-400" />
-          <h3 className="text-base font-bold text-[#252B37]">Scope Change Tracker</h3>
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#AC8E4C]/30 dark:border-[#C5A461]/35 bg-[#FAF6EC] dark:bg-[#1C273D] text-[#AC8E4C] dark:text-[#D1B16A]">
+            <GitCompare className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+          </span>
+          <h3 className="font-serif text-lg font-bold text-[#192231] dark:text-[#F2EFE8]">Scope Change Tracker</h3>
         </div>
-        <p className="mt-0.5 text-xs text-[#5e636b]">
+        <p className="mt-0.5 text-xs text-[#5e636b] dark:text-[#9CA6B8]">
           Compare new client requests against your confirmed brief before agreeing to extra work.
         </p>
       </div>
@@ -105,7 +107,7 @@ export default function ScopeChangeTracker({ analysisId, brief }) {
         </div>
 
         {changes.length === 0 ? (
-          <p className="py-8 text-center text-sm text-[#5e636b]">
+          <p className="py-8 text-center text-sm text-[#5e636b] dark:text-[#9CA6B8]">
             No scope changes logged yet.
           </p>
         ) : (
@@ -113,12 +115,12 @@ export default function ScopeChangeTracker({ analysisId, brief }) {
             {changes.map((item) => (
               <div key={item.id} className="glass-card rounded-xl p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="space-y-1">
-                  <p className="text-sm font-semibold text-[#252B37]">{item.text}</p>
+                  <p className="text-sm font-semibold text-[#192231] dark:text-[#F2EFE8]">{item.text}</p>
                   <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                    <span className="rounded-full bg-[#EDE7DC]/80 px-2.5 py-0.5 text-[#6e5f45] font-medium">
+                    <span className="rounded-full bg-[#EDE7DC]/80 dark:bg-[#1E2940] px-2.5 py-0.5 text-[#6e5f45] dark:text-[#D1B16A] font-medium">
                       {item.comparison}
                     </span>
-                    <span className="text-[#5e636b]">Logged {item.createdAt}</span>
+                    <span className="text-[#5e636b] dark:text-[#9CA6B8]">Logged {item.createdAt}</span>
                   </div>
                 </div>
 
@@ -126,18 +128,18 @@ export default function ScopeChangeTracker({ analysisId, brief }) {
                   <select
                     value={item.decision}
                     onChange={(e) => updateDecision(item.id, e.target.value)}
-                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold bg-slate-950 ${
+                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
                       STATUS_BADGES[item.decision] || STATUS_BADGES['Needs Discussion']
                     }`}
                   >
-                    <option value="Needs Discussion">Needs Discussion</option>
-                    <option value="Accepted">Accepted</option>
-                    <option value="Rejected">Rejected</option>
+                    <option value="Needs Discussion" className="dark:bg-[#121A2A]">Needs Discussion</option>
+                    <option value="Accepted" className="dark:bg-[#121A2A]">Accepted</option>
+                    <option value="Rejected" className="dark:bg-[#121A2A]">Rejected</option>
                   </select>
                   <button
                     type="button"
                     onClick={() => removeChange(item.id)}
-                    className="rounded-lg p-1.5 text-[#5e636b] hover:bg-rose-500/15 hover:text-rose-700"
+                    className="rounded-lg p-1.5 text-[#5e636b] dark:text-[#9CA6B8] hover:bg-rose-500/15 hover:text-rose-700 dark:hover:text-rose-300"
                     aria-label="Remove scope change"
                   >
                     <Trash2 className="h-3.5 w-3.5" />

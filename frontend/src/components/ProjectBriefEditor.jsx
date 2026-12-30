@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Download, Plus, Printer, Save, Trash2 } from 'lucide-react';
+import { Check, Copy, Download, FileText, Plus, Printer, Save, Trash2 } from 'lucide-react';
 import { formatProjectBriefText } from '../utils/formatters';
 
 function isToBeConfirmed(val) {
@@ -54,13 +54,13 @@ function ListSectionEditor({ label, items, onChange }) {
   return (
     <div className="glass-card rounded-xl p-4 space-y-2.5">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-semibold uppercase tracking-wider text-[#3f4652]">
+        <label className="text-xs font-semibold uppercase tracking-wider text-[#3f4652] dark:text-[#CBD3E0]">
           {label}
         </label>
         <button
           type="button"
           onClick={handleAdd}
-          className="inline-flex items-center gap-1 rounded-lg bg-[#EDE7DC]/70 border border-[#BEAF92]/45 px-2 py-1 text-[11px] font-medium text-[#8C7A5B] hover:bg-[#EDE7DC]/70 transition-colors"
+          className="inline-flex items-center gap-1 rounded-lg bg-[#EDE7DC]/70 dark:bg-[#1E2940] border border-[#BEAF92]/45 dark:border-[#32415C] px-2 py-1 text-[11px] font-medium text-[#8C7A5B] dark:text-[#D1B16A] hover:bg-[#EDE7DC] dark:hover:bg-[#263552] transition-colors"
         >
           <Plus className="h-3 w-3" />
           Add
@@ -74,14 +74,14 @@ function ListSectionEditor({ label, items, onChange }) {
               value={item}
               onChange={(e) => handleItemChange(idx, e.target.value)}
               className={`glass-input w-full rounded-lg px-3 py-2 text-sm ${
-                isToBeConfirmed(item) ? 'italic text-amber-700/90' : ''
+                isToBeConfirmed(item) ? 'italic text-amber-700/90 dark:text-amber-300' : ''
               }`}
             />
             <button
               type="button"
               onClick={() => handleRemove(idx)}
               aria-label={`Remove ${label} item`}
-              className="rounded-lg p-2 text-[#5e636b] hover:bg-rose-500/15 hover:text-rose-700 transition-colors"
+              className="rounded-lg p-2 text-[#5e636b] dark:text-[#8E99AD] hover:bg-rose-500/15 hover:text-rose-700 dark:hover:text-rose-300 transition-colors"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -141,13 +141,18 @@ export default function ProjectBriefEditor({
   return (
     <section className="glass-panel-elevated print-full rounded-2xl overflow-hidden animate-fade-in-up">
       {/* Header */}
-      <div className="flex flex-col gap-3 border-b border-[#BEAF92]/45 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="text-base font-bold text-[#252B37]">Editable Project Brief</h3>
-          <p className="mt-0.5 text-xs text-[#5e636b]">
-            Built strictly from confirmed requirements. Unresolved fields remain{' '}
-            <code className="text-amber-700">To be confirmed</code>.
-          </p>
+      <div className="flex flex-col gap-3 border-b border-[#E6E1D6] dark:border-[#263248] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#AC8E4C]/30 dark:border-[#C5A461]/35 bg-[#FAF6EC] dark:bg-[#1C273D] text-[#AC8E4C] dark:text-[#D1B16A] mt-0.5">
+            <FileText className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+          </span>
+          <div>
+            <h3 className="font-serif text-lg font-bold text-[#192231] dark:text-[#F2EFE8]">Editable Project Brief</h3>
+            <p className="mt-0.5 text-xs text-[#5e636b] dark:text-[#9CA6B8]">
+              Built strictly from confirmed requirements. Unresolved fields remain{' '}
+              <code className="text-amber-700 dark:text-amber-300">To be confirmed</code>.
+            </p>
+          </div>
         </div>
 
         <div className="no-print flex flex-wrap items-center gap-2">
@@ -176,7 +181,7 @@ export default function ProjectBriefEditor({
               </>
             ) : (
               <>
-                <Save className="h-3.5 w-3.5" />
+                <Save className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{savedToDb ? 'Save Changes' : 'Apply Edits'}</span>
               </>
             )}
@@ -187,7 +192,7 @@ export default function ProjectBriefEditor({
       {/* Form Body */}
       <div className="p-5 space-y-5">
         <div className="glass-card rounded-xl p-4 space-y-2">
-          <label className="text-xs font-semibold uppercase tracking-wider text-[#3f4652]">
+          <label className="text-xs font-semibold uppercase tracking-wider text-[#3f4652] dark:text-[#CBD3E0]">
             Project Overview
           </label>
           <textarea
@@ -200,7 +205,7 @@ export default function ProjectBriefEditor({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="glass-card rounded-xl p-4 space-y-2">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[#3f4652]">
+            <label className="text-xs font-semibold uppercase tracking-wider text-[#3f4652] dark:text-[#CBD3E0]">
               Timeline
             </label>
             <input
@@ -208,12 +213,12 @@ export default function ProjectBriefEditor({
               value={draft.timeline || ''}
               onChange={(e) => setDraft({ ...draft, timeline: e.target.value })}
               className={`glass-input w-full rounded-lg px-3 py-2 text-sm ${
-                isToBeConfirmed(draft.timeline) ? 'italic text-amber-700/90' : ''
+                isToBeConfirmed(draft.timeline) ? 'italic text-amber-700/90 dark:text-amber-300' : ''
               }`}
             />
           </div>
           <div className="glass-card rounded-xl p-4 space-y-2">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[#3f4652]">
+            <label className="text-xs font-semibold uppercase tracking-wider text-[#3f4652] dark:text-[#CBD3E0]">
               Budget
             </label>
             <input
@@ -221,7 +226,7 @@ export default function ProjectBriefEditor({
               value={draft.budget || ''}
               onChange={(e) => setDraft({ ...draft, budget: e.target.value })}
               className={`glass-input w-full rounded-lg px-3 py-2 text-sm ${
-                isToBeConfirmed(draft.budget) ? 'italic text-amber-700/90' : ''
+                isToBeConfirmed(draft.budget) ? 'italic text-amber-700/90 dark:text-amber-300' : ''
               }`}
             />
           </div>

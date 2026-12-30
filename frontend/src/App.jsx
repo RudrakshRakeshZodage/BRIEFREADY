@@ -38,6 +38,7 @@ import ScopeChangeTracker from './components/ScopeChangeTracker';
 import ScopeRiskRadar from './components/ScopeRiskRadar';
 import SplitEvidenceWorkspace from './components/SplitEvidenceWorkspace';
 import TimelinePlanner from './components/TimelinePlanner';
+import { loginBgImg } from './assets';
 import { SAMPLE_REQUESTS } from './data/sampleRequests';
 
 export default function App() {
@@ -62,6 +63,27 @@ export default function App() {
   const [savedSessions, setSavedSessions] = useState([]);
   const [isSavedDrawerOpen, setIsSavedDrawerOpen] = useState(false);
   const [isLoadingSessions, setIsLoadingSessions] = useState(false);
+  const [theme, setTheme] = useState(() => {
+    if (typeof document !== 'undefined') {
+      return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+    }
+    return 'light';
+  });
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.toggle('dark', next === 'dark');
+      }
+      try {
+        localStorage.setItem('briefready_theme', next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
 
   const refreshSavedSessions = useCallback(async () => {
     setIsLoadingSessions(true);
@@ -432,17 +454,18 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#252B37] relative">
-      {/* Subtle fixed background image with warm light overlay for readability */}
+    <div className="min-h-screen bg-[#F6F4EF] dark:bg-[#0B111C] text-[#192231] dark:text-[#F2EFE8] relative transition-colors duration-200">
+      {/* Subtle geometric pattern watermark adapting to Day and Night modes */}
       <div
-        className="no-print pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-25"
-        style={{ backgroundImage: "url('/bg-freelance.jpg')" }}
+        className="no-print pointer-events-none fixed inset-0 z-0 bg-repeat opacity-40 dark:invert dark:opacity-[0.07]"
+        style={{ backgroundImage: `url(${loginBgImg})` }}
       />
-      <div className="no-print pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#FAF8F5]/80 via-[#FAF8F5]/75 to-[#FAF8F5]/95" />
       <div className="relative z-10">
       <Navbar
         health={health}
         savedCount={savedSessions.length}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onOpenSaved={() => {
           refreshSavedSessions();
           setIsSavedDrawerOpen(true);
@@ -457,38 +480,40 @@ export default function App() {
           setIsSavedDrawerOpen(true);
         }}
         onLoadRestaurantSample={handleLoadRestaurantSample}
+        intakeCard={
+          <RequestInputPanel
+            inputRef={inputRef}
+            rawText={rawText}
+            onChangeText={(val) => {
+              setRawText(val);
+              if (error) setError('');
+            }}
+            saveToHistory={saveToHistory}
+            onToggleSave={setSaveToHistory}
+            redactPii={redactPii}
+            onToggleRedactPii={setRedactPii}
+            onSelectSample={(sampleText) => {
+              setRawText(sampleText);
+              setError('');
+            }}
+            onClear={() => {
+              setRawText('');
+              setError('');
+            }}
+            onSubmit={() => runAnalysisCall(false)}
+            isAnalyzing={isAnalyzing}
+            error={error}
+          />
+        }
       />
 
-      <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
         <FreelancerDashboard
           sessions={savedSessions}
           activeId={analysis?.id}
           onSelectSession={handleSelectSession}
           onDeleteSession={handleDeleteSession}
           onNewBrief={scrollToWorkspace}
-        />
-        <RequestInputPanel
-          inputRef={inputRef}
-          rawText={rawText}
-          onChangeText={(val) => {
-            setRawText(val);
-            if (error) setError('');
-          }}
-          saveToHistory={saveToHistory}
-          onToggleSave={setSaveToHistory}
-          redactPii={redactPii}
-          onToggleRedactPii={setRedactPii}
-          onSelectSample={(sampleText) => {
-            setRawText(sampleText);
-            setError('');
-          }}
-          onClear={() => {
-            setRawText('');
-            setError('');
-          }}
-          onSubmit={() => runAnalysisCall(false)}
-          isAnalyzing={isAnalyzing}
-          error={error}
         />
 
         {analysis && (
@@ -522,8 +547,8 @@ export default function App() {
                   onClick={() => setOutputTab('brief')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
                     outputTab === 'brief'
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_0_16px_rgba(37,99,235,0.4)]'
-                      : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                      ? 'bg-[#1E2430] dark:bg-[#C2A15B] text-white dark:text-[#0E1420] shadow-sm'
+                      : 'text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#1E2940] hover:text-[#192231] dark:hover:text-[#F2EFE8]'
                   }`}
                 >
                   <FileText className="h-3.5 w-3.5" aria-hidden="true" />
@@ -537,8 +562,8 @@ export default function App() {
                   onClick={() => setOutputTab('checklist')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
                     outputTab === 'checklist'
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_0_16px_rgba(37,99,235,0.4)]'
-                      : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                      ? 'bg-[#1E2430] dark:bg-[#C2A15B] text-white dark:text-[#0E1420] shadow-sm'
+                      : 'text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#1E2940] hover:text-[#192231] dark:hover:text-[#F2EFE8]'
                   }`}
                 >
                   <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
@@ -546,8 +571,8 @@ export default function App() {
                   <span
                     className={`rounded-full px-1.5 py-0.5 text-[10px] ${
                       outputTab === 'checklist'
-                        ? 'bg-white/20 text-white'
-                        : 'bg-white/10 text-slate-300'
+                        ? 'bg-white/20 dark:bg-black/15 text-white dark:text-[#0E1420]'
+                        : 'bg-[#EDE7DC] dark:bg-[#1E2940] text-[#3f4652] dark:text-[#CBD3E0]'
                     }`}
                   >
                     {analysis.deliverables.length}
@@ -561,8 +586,8 @@ export default function App() {
                   onClick={() => setOutputTab('questions')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
                     outputTab === 'questions'
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_0_16px_rgba(37,99,235,0.4)]'
-                      : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                      ? 'bg-[#1E2430] dark:bg-[#C2A15B] text-white dark:text-[#0E1420] shadow-sm'
+                      : 'text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#1E2940] hover:text-[#192231] dark:hover:text-[#F2EFE8]'
                   }`}
                 >
                   <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -570,8 +595,8 @@ export default function App() {
                   <span
                     className={`rounded-full px-1.5 py-0.5 text-[10px] ${
                       outputTab === 'questions'
-                        ? 'bg-white/20 text-white'
-                        : 'bg-white/10 text-slate-300'
+                        ? 'bg-white/20 dark:bg-black/15 text-white dark:text-[#0E1420]'
+                        : 'bg-[#EDE7DC] dark:bg-[#1E2940] text-[#3f4652] dark:text-[#CBD3E0]'
                     }`}
                   >
                     {analysis.clarification_questions.length}
@@ -585,8 +610,8 @@ export default function App() {
                   onClick={() => setOutputTab('cost')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
                     outputTab === 'cost'
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_0_16px_rgba(37,99,235,0.4)]'
-                      : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                      ? 'bg-[#1E2430] dark:bg-[#C2A15B] text-white dark:text-[#0E1420] shadow-sm'
+                      : 'text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#1E2940] hover:text-[#192231] dark:hover:text-[#F2EFE8]'
                   }`}
                 >
                   <Calculator className="h-3.5 w-3.5" aria-hidden="true" />
@@ -600,8 +625,8 @@ export default function App() {
                   onClick={() => setOutputTab('timeline')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
                     outputTab === 'timeline'
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_0_16px_rgba(37,99,235,0.4)]'
-                      : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                      ? 'bg-[#1E2430] dark:bg-[#C2A15B] text-white dark:text-[#0E1420] shadow-sm'
+                      : 'text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#1E2940] hover:text-[#192231] dark:hover:text-[#F2EFE8]'
                   }`}
                 >
                   <CalendarRange className="h-3.5 w-3.5" aria-hidden="true" />
@@ -615,8 +640,8 @@ export default function App() {
                   onClick={() => setOutputTab('changes')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
                     outputTab === 'changes'
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_0_16px_rgba(37,99,235,0.4)]'
-                      : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                      ? 'bg-[#1E2430] dark:bg-[#C2A15B] text-white dark:text-[#0E1420] shadow-sm'
+                      : 'text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#1E2940] hover:text-[#192231] dark:hover:text-[#F2EFE8]'
                   }`}
                 >
                   <GitCompare className="h-3.5 w-3.5" aria-hidden="true" />
@@ -630,8 +655,8 @@ export default function App() {
                   onClick={() => setOutputTab('proposal')}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
                     outputTab === 'proposal'
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_0_16px_rgba(37,99,235,0.4)]'
-                      : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                      ? 'bg-[#1E2430] dark:bg-[#C2A15B] text-white dark:text-[#0E1420] shadow-sm'
+                      : 'text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#1E2940] hover:text-[#192231] dark:hover:text-[#F2EFE8]'
                   }`}
                 >
                   <FileCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -644,8 +669,8 @@ export default function App() {
                 onClick={() => setOutputTab(outputTab === 'all' ? 'brief' : 'all')}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-all ${
                   outputTab === 'all'
-                    ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200'
-                    : 'border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
+                    ? 'border-[#8C7A5B] dark:border-[#C2A15B] bg-[#8C7A5B]/15 text-[#252B37] dark:text-[#F2EFE8]'
+                    : 'border-[#BEAF92]/45 dark:border-[#2C3A52] bg-white/80 dark:bg-[#192338] text-[#5e636b] dark:text-[#CBD3E0] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#212E47] hover:text-[#252B37] dark:hover:text-[#F2EFE8]'
                 }`}
               >
                 <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
@@ -717,10 +742,10 @@ export default function App() {
         )}
       </main>
 
-      <footer className="no-print border-t border-[#BEAF92]/30 bg-white/80 py-6 mt-12">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 text-xs text-[#5e636b] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+      <footer className="no-print border-t border-[#E6E1D6] dark:border-[#263248] bg-white/85 dark:bg-[#121A2A]/90 py-6 mt-12 transition-colors">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs text-[#575B63] dark:text-[#9CA6B8] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p>
-            <strong className="text-[#252B37]">BriefReady</strong> — Evidence-Backed AI Project Scoping Assistant
+            <strong className="font-serif text-sm text-[#192231] dark:text-[#F2EFE8]">BriefReady</strong> — Evidence-Backed AI Project Scoping Assistant
           </p>
           <p>
             Quote what&apos;s confirmed. Flag what&apos;s missing.

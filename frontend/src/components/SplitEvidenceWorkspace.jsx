@@ -3,34 +3,36 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowUpRight,
+  Bookmark,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Quote,
   RefreshCw,
   ShieldCheck,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 const CLASSIFICATION_STYLES = {
   CONFIRMED: {
-    badge: 'border-emerald-400/30 bg-emerald-500/15 text-emerald-700',
-    cardBorder: 'border-l-emerald-400',
-    mark: 'bg-emerald-500/20 text-emerald-100 border-b border-emerald-400/70 rounded-sm px-0.5',
-    activeMark: 'bg-emerald-500/40 text-[#252B37] ring-2 ring-cyan-400 rounded-sm px-0.5',
+    badge: 'border-emerald-400/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    cardBorder: 'border-l-emerald-500',
+    mark: 'bg-emerald-500/20 text-emerald-950 dark:text-emerald-100 border-b border-emerald-500/70 rounded-sm px-0.5',
+    activeMark: 'bg-emerald-500/35 text-[#192231] dark:text-white ring-2 ring-[#AC8E4C] rounded-sm px-0.5',
     icon: CheckCircle2,
     label: 'Confirmed',
   },
   UNCLEAR: {
-    badge: 'border-amber-400/30 bg-amber-500/15 text-amber-700',
-    cardBorder: 'border-l-amber-400',
-    mark: 'bg-amber-500/20 text-amber-100 border-b border-amber-400/70 rounded-sm px-0.5',
-    activeMark: 'bg-amber-500/40 text-[#252B37] ring-2 ring-cyan-400 rounded-sm px-0.5',
+    badge: 'border-amber-400/30 bg-amber-500/15 text-amber-700 dark:text-amber-300',
+    cardBorder: 'border-l-amber-500',
+    mark: 'bg-amber-500/20 text-amber-950 dark:text-amber-100 border-b border-amber-500/70 rounded-sm px-0.5',
+    activeMark: 'bg-amber-500/35 text-[#192231] dark:text-white ring-2 ring-[#AC8E4C] rounded-sm px-0.5',
     icon: AlertTriangle,
     label: 'Unclear',
   },
   MISSING: {
-    badge: 'border-rose-400/30 bg-rose-500/15 text-rose-700',
-    cardBorder: 'border-l-rose-400',
+    badge: 'border-rose-400/30 bg-rose-500/15 text-rose-700 dark:text-rose-300',
+    cardBorder: 'border-l-rose-500',
     mark: '',
     activeMark: '',
     icon: AlertCircle,
@@ -42,6 +44,7 @@ const CATEGORY_LABELS = {
   project_description: 'Project Overview',
   feature: 'Feature',
   deliverable: 'Deliverable',
+  page_or_module: 'Page / Module',
   timeline: 'Timeline',
   budget: 'Budget',
   responsibility: 'Responsibility',
@@ -94,30 +97,34 @@ export default function SplitEvidenceWorkspace({
     setExpandedQuotes((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  // Build highlighted segments from raw_text
   const textSegments = useMemo(() => {
     const text = analysis.raw_text || '';
     const spans = (analysis.requirements || [])
+      .map((r) => {
+        const start = r.spans?.[0]?.start ?? r.start_index;
+        const end = r.spans?.[0]?.end ?? r.end_index;
+        return { req: r, start, end };
+      })
       .filter(
-        (r) =>
-          r.classification !== 'MISSING' &&
-          typeof r.start_index === 'number' &&
-          typeof r.end_index === 'number' &&
-          r.start_index >= 0 &&
-          r.end_index > r.start_index &&
-          r.end_index <= text.length
+        ({ req, start, end }) =>
+          req.classification !== 'MISSING' &&
+          typeof start === 'number' &&
+          typeof end === 'number' &&
+          start >= 0 &&
+          end > start &&
+          end <= text.length
       )
-      .sort((a, b) => a.start_index - b.start_index);
+      .sort((a, b) => a.start - b.start);
 
     const segments = [];
     let cursor = 0;
-    for (const req of spans) {
-      if (req.start_index < cursor) continue; // skip overlapping
-      if (req.start_index > cursor) {
-        segments.push({ text: text.slice(cursor, req.start_index), req: null });
+    for (const item of spans) {
+      if (item.start < cursor) continue;
+      if (item.start > cursor) {
+        segments.push({ text: text.slice(cursor, item.start), req: null });
       }
-      segments.push({ text: text.slice(req.start_index, req.end_index), req });
-      cursor = req.end_index;
+      segments.push({ text: text.slice(item.start, item.end), req: item.req });
+      cursor = item.end;
     }
     if (cursor < text.length) {
       segments.push({ text: text.slice(cursor), req: null });
@@ -128,23 +135,31 @@ export default function SplitEvidenceWorkspace({
   return (
     <section className="glass-panel-elevated rounded-2xl overflow-hidden animate-fade-in-up">
       {/* Top Summary Bar */}
-      <div className="flex flex-col gap-3 border-b border-[#BEAF92]/45 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-[#E6E1D6] dark:border-[#263248] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-cyan-400" />
-            <h2 className="text-base font-bold text-[#252B37]">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#AC8E4C]/30 dark:border-[#C5A461]/35 bg-[#FAF6EC] dark:bg-[#1C273D] text-[#AC8E4C] dark:text-[#D1B16A]">
+              <ShieldCheck className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+            </span>
+            <h2 className="font-serif text-lg font-bold text-[#192231] dark:text-[#F2EFE8]">
               {analysis.title || 'Requirement Analysis'}
             </h2>
+            {analysis.meta?.saved_to_db && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#E6E1D6] dark:border-[#29364E] bg-[#FAF9F6] dark:bg-[#192338] px-2 py-0.5 text-[10px] font-semibold text-[#5e636b] dark:text-[#CBD3E0]">
+                <Bookmark className="h-2.5 w-2.5 text-[#AC8E4C] dark:text-[#D1B16A]" aria-hidden="true" />
+                Saved
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-            <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-emerald-700">
+            <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-emerald-700 dark:text-emerald-300">
               {counts.CONFIRMED} Confirmed
             </span>
-            <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-0.5 text-amber-700">
+            <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-0.5 text-amber-700 dark:text-amber-300">
               {counts.UNCLEAR} Unclear
             </span>
-            <span className="rounded-full border border-rose-400/30 bg-rose-500/15 px-2.5 py-0.5 text-rose-700">
+            <span className="rounded-full border border-rose-400/30 bg-rose-500/15 px-2.5 py-0.5 text-rose-700 dark:text-rose-300">
               {counts.MISSING} Missing
             </span>
           </div>
@@ -163,16 +178,18 @@ export default function SplitEvidenceWorkspace({
       </div>
 
       {/* Split Pane */}
-      <div className="grid lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#BEAF92]/35">
+      <div className="grid lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#E6E1D6] dark:divide-[#263248]">
         {/* Left: Original Request with Live Evidence Highlights */}
-        <div className="lg:col-span-5 p-5 bg-[#F3EFE8]/90">
+        <div className="lg:col-span-5 p-5 bg-[#FAF9F6] dark:bg-[#101726]">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5e636b]">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5e636b] dark:text-[#9CA6B8]">
               Original Client Request
             </h3>
-            <span className="text-[11px] text-[#5e636b]">Click any card to highlight</span>
+            <span className="text-[11px] text-[#5e636b] dark:text-[#8E98AC]">
+              Click any card to highlight
+            </span>
           </div>
-          <div className="glass-card rounded-xl p-4 max-h-[520px] overflow-y-auto evidence-scroll text-sm leading-relaxed text-[#252B37] whitespace-pre-wrap">
+          <div className="glass-card rounded-xl p-4 max-h-[520px] overflow-y-auto evidence-scroll text-sm leading-relaxed text-[#192231] dark:text-[#F2EFE8] whitespace-pre-wrap">
             {textSegments.map((seg, i) => {
               if (!seg.req) return <span key={i}>{seg.text}</span>;
               const style = CLASSIFICATION_STYLES[seg.req.classification] || CLASSIFICATION_STYLES.CONFIRMED;
@@ -199,6 +216,7 @@ export default function SplitEvidenceWorkspace({
         <div className="lg:col-span-7 p-5">
           {/* Filter Tabs */}
           <div className="flex flex-wrap items-center gap-1.5 mb-4">
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#AC8E4C] dark:text-[#D1B16A] mr-1" aria-hidden="true" />
             {['ALL', 'CONFIRMED', 'UNCLEAR', 'MISSING'].map((tab) => (
               <button
                 key={tab}
@@ -206,8 +224,8 @@ export default function SplitEvidenceWorkspace({
                 onClick={() => setFilterTab(tab)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                   filterTab === tab
-                    ? 'bg-white/15 text-[#252B37] border border-[#BEAF92]/45'
-                    : 'text-[#5e636b] hover:bg-[#EDE7DC]/70 hover:text-[#252B37]'
+                    ? 'bg-[#1E2430] dark:bg-[#C2A15B] text-white dark:text-[#0E1420] border border-[#1E2430] dark:border-[#C2A15B]'
+                    : 'text-[#5e636b] dark:text-[#9CA6B8] hover:bg-[#EDE7DC]/70 dark:hover:bg-[#1E2940] hover:text-[#192231] dark:hover:text-[#F2EFE8]'
                 }`}
               >
                 {tab === 'ALL' ? 'All' : CLASSIFICATION_STYLES[tab].label} ({counts[tab]})
@@ -218,7 +236,7 @@ export default function SplitEvidenceWorkspace({
           {/* Cards List */}
           <div className="space-y-3 max-h-[480px] overflow-y-auto pr-1 evidence-scroll">
             {filteredReqs.length === 0 ? (
-              <p className="py-10 text-center text-sm text-[#5e636b]">
+              <p className="py-10 text-center text-sm text-[#5e636b] dark:text-[#9CA6B8]">
                 No requirements in this category.
               </p>
             ) : (
@@ -233,7 +251,7 @@ export default function SplitEvidenceWorkspace({
                     key={req.id}
                     onClick={() => onSelectRequirement(req.id)}
                     className={`glass-card rounded-xl p-3.5 border-l-2 ${style.cardBorder} cursor-pointer ${
-                      isActive ? '!bg-[#EDE7DC]/70 !border-[#BEAF92]/45' : ''
+                      isActive ? '!bg-[#FAF6EC] dark:!bg-[#202C43] !border-[#AC8E4C]/70' : ''
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -244,12 +262,11 @@ export default function SplitEvidenceWorkspace({
                           <Icon className="h-3 w-3" />
                           {style.label}
                         </span>
-                        <span className="rounded-md bg-[#EDE7DC]/70 px-2 py-0.5 text-[11px] text-[#3f4652]">
+                        <span className="rounded-md bg-[#EDE7DC]/70 dark:bg-[#1E2940] px-2 py-0.5 text-[11px] text-[#3f4652] dark:text-[#CBD3E0]">
                           {CATEGORY_LABELS[req.category] || req.category}
                         </span>
                       </div>
 
-                      {/* Quick Actions */}
                       <div className="flex items-center gap-1.5">
                         {req.classification !== 'CONFIRMED' && (
                           <button
@@ -258,7 +275,7 @@ export default function SplitEvidenceWorkspace({
                               e.stopPropagation();
                               onConfirmToBrief(req);
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20 transition-colors"
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors"
                             title="Confirm and add to project brief"
                           >
                             <span>Confirm</span>
@@ -275,7 +292,7 @@ export default function SplitEvidenceWorkspace({
                                 human_reviewed: true,
                               });
                             }}
-                            className="rounded-lg border border-[#BEAF92]/45 bg-[#EDE7DC]/70 px-2 py-1 text-[11px] text-[#5e636b] hover:text-amber-700 transition-colors"
+                            className="rounded-lg border border-[#E6E1D6] dark:border-[#2C3A52] bg-[#FAF9F6] dark:bg-[#192338] px-2 py-1 text-[11px] text-[#5e636b] dark:text-[#9CA6B8] hover:text-amber-700 dark:hover:text-amber-300 transition-colors"
                           >
                             Mark Unclear
                           </button>
@@ -283,18 +300,19 @@ export default function SplitEvidenceWorkspace({
                       </div>
                     </div>
 
-                    <p className="mt-2 text-sm font-semibold text-[#252B37]">{req.title}</p>
-                    {req.explanation && (
-                      <p className="mt-1 text-xs text-[#3f4652] leading-relaxed">{req.explanation}</p>
+                    <p className="mt-2 text-sm font-semibold text-[#192231] dark:text-[#F2EFE8]">{req.title}</p>
+                    {(req.rationale || req.explanation) && (
+                      <p className="mt-1 text-xs text-[#3f4652] dark:text-[#CBD3E0] leading-relaxed">
+                        {req.rationale || req.explanation}
+                      </p>
                     )}
 
-                    {/* Expandable Supporting Quote */}
                     {req.evidence_quote && (
                       <div className="mt-2.5">
                         <button
                           type="button"
                           onClick={(e) => toggleQuote(req.id, e)}
-                          className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#8C7A5B] hover:text-[#6e5f45] transition-colors"
+                          className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#AC8E4C] dark:text-[#D1B16A] hover:underline transition-colors"
                         >
                           <Quote className="h-3 w-3" />
                           <span>{isQuoteOpen ? 'Hide supporting quote' : 'View supporting quote'}</span>
@@ -305,7 +323,7 @@ export default function SplitEvidenceWorkspace({
                           )}
                         </button>
                         {isQuoteOpen && (
-                          <div className="mt-1.5 rounded-lg bg-[#F3EFE8]/90 border border-[#BEAF92]/45 px-3 py-2 text-xs text-[#3f4652] italic">
+                          <div className="mt-1.5 rounded-lg bg-[#F3EFE8]/90 dark:bg-[#111927] border border-[#E6E1D6] dark:border-[#29364E] px-3 py-2 text-xs text-[#3f4652] dark:text-[#CBD3E0] italic">
                             &ldquo;{req.evidence_quote}&rdquo;
                           </div>
                         )}

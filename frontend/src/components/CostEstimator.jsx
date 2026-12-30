@@ -36,12 +36,14 @@ export default function CostEstimator({ analysisId, deliverablesCount = 0, onEst
 
   return (
     <section className="glass-panel-elevated rounded-2xl overflow-hidden animate-fade-in-up">
-      <div className="flex flex-col gap-2 border-b border-[#BEAF92]/45 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 border-b border-[#E6E1D6] dark:border-[#263248] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5">
-          <Calculator className="h-4 w-4 text-cyan-400" />
-          <h3 className="text-base font-bold text-[#252B37]">Project Cost Estimator</h3>
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#AC8E4C]/30 dark:border-[#C5A461]/35 bg-[#FAF6EC] dark:bg-[#1C273D] text-[#AC8E4C] dark:text-[#D1B16A]">
+            <Calculator className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+          </span>
+          <h3 className="font-serif text-lg font-bold text-[#192231] dark:text-[#F2EFE8]">Project Cost Estimator</h3>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
           <Info className="h-3 w-3" />
           Editable Estimate (Not a guaranteed quote)
         </span>
@@ -50,7 +52,7 @@ export default function CostEstimator({ analysisId, deliverablesCount = 0, onEst
       <div className="p-5 grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7 grid gap-4 sm:grid-cols-2">
           <div className="glass-card rounded-xl p-4 space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[#5e636b]">
+            <label className="text-xs font-semibold uppercase tracking-wider text-[#5e636b] dark:text-[#9CA6B8]">
               Estimated Dev Hours
             </label>
             <input
@@ -63,7 +65,7 @@ export default function CostEstimator({ analysisId, deliverablesCount = 0, onEst
           </div>
 
           <div className="glass-card rounded-xl p-4 space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[#5e636b]">
+            <label className="text-xs font-semibold uppercase tracking-wider text-[#5e636b] dark:text-[#9CA6B8]">
               Hourly Rate ({estimate.currency})
             </label>
             <input
@@ -76,7 +78,7 @@ export default function CostEstimator({ analysisId, deliverablesCount = 0, onEst
           </div>
 
           <div className="glass-card rounded-xl p-4 space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[#5e636b]">
+            <label className="text-xs font-semibold uppercase tracking-wider text-[#5e636b] dark:text-[#9CA6B8]">
               Design Cost ({estimate.currency})
             </label>
             <input
@@ -89,7 +91,7 @@ export default function CostEstimator({ analysisId, deliverablesCount = 0, onEst
           </div>
 
           <div className="glass-card rounded-xl p-4 space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[#5e636b]">
+            <label className="text-xs font-semibold uppercase tracking-wider text-[#5e636b] dark:text-[#9CA6B8]">
               Additional Expenses ({estimate.currency})
             </label>
             <input
@@ -103,28 +105,28 @@ export default function CostEstimator({ analysisId, deliverablesCount = 0, onEst
         </div>
 
         {/* Summary Card */}
-        <div className="lg:col-span-5 rounded-xl border border-cyan-400/25 bg-[#F3EFE8]/90 p-5 flex flex-col justify-between space-y-4">
+        <div className="lg:col-span-5 rounded-xl border border-[#E6E1D6] dark:border-[#29364E] bg-[#FAF9F6] dark:bg-[#192338] p-5 flex flex-col justify-between space-y-4">
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#5e636b]">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#5e636b] dark:text-[#9CA6B8]">
               Cost Breakdown
             </h4>
-            <div className="flex justify-between text-sm text-[#3f4652]">
+            <div className="flex justify-between text-sm text-[#3f4652] dark:text-[#CBD3E0]">
               <span>Development ({estimate.devHours} hrs × {estimate.currency}{estimate.hourlyRate})</span>
-              <span className="font-mono text-[#252B37]">{estimate.currency}{devCost.toLocaleString()}</span>
+              <span className="font-mono text-[#192231] dark:text-[#F2EFE8]">{estimate.currency}{devCost.toLocaleString()}</span>
             </div>
-            <div className="flex justify-between text-sm text-[#3f4652]">
+            <div className="flex justify-between text-sm text-[#3f4652] dark:text-[#CBD3E0]">
               <span>Design</span>
-              <span className="font-mono text-[#252B37]">{estimate.currency}{(Number(estimate.designCost) || 0).toLocaleString()}</span>
+              <span className="font-mono text-[#192231] dark:text-[#F2EFE8]">{estimate.currency}{(Number(estimate.designCost) || 0).toLocaleString()}</span>
             </div>
-            <div className="flex justify-between text-sm text-[#3f4652]">
+            <div className="flex justify-between text-sm text-[#3f4652] dark:text-[#CBD3E0]">
               <span>Additional Expenses</span>
-              <span className="font-mono text-[#252B37]">{estimate.currency}{(Number(estimate.additionalExpenses) || 0).toLocaleString()}</span>
+              <span className="font-mono text-[#192231] dark:text-[#F2EFE8]">{estimate.currency}{(Number(estimate.additionalExpenses) || 0).toLocaleString()}</span>
             </div>
           </div>
 
-          <div className="border-t border-[#BEAF92]/45 pt-4 flex items-baseline justify-between">
-            <span className="text-sm font-semibold text-[#252B37]">Total Estimated Cost</span>
-            <span className="text-2xl font-extrabold text-[#8C7A5B] font-mono">
+          <div className="border-t border-[#E6E1D6] dark:border-[#29364E] pt-4 flex items-baseline justify-between">
+            <span className="text-sm font-semibold text-[#192231] dark:text-[#F2EFE8]">Total Estimated Cost</span>
+            <span className="text-2xl font-extrabold text-[#AC8E4C] dark:text-[#D1B16A] font-mono">
               {estimate.currency}{totalCost.toLocaleString()}
             </span>
           </div>

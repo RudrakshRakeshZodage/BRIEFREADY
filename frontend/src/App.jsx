@@ -8,6 +8,9 @@ import {
   GitCompare,
   HelpCircle,
   LayoutList,
+  Loader2,
+  ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import {
   analyzeRequest,
@@ -15,14 +18,20 @@ import {
   createDeliverable,
   deleteAnalysis,
   deleteDeliverable,
+  fetchCurrentUser,
   getAnalysis,
+  getStoredAuthToken,
   listAnalyses,
+  logoutUser,
+  setUnauthorizedHandler,
+  setStoredAuthToken,
   submitFollowUp,
   updateBrief,
   updateDeliverable,
   updateQuestion,
   updateRequirement,
 } from './api/client';
+import AuthPanel from './components/AuthPanel';
 import ClarificationQuestions from './components/ClarificationQuestions';
 import CostEstimator from './components/CostEstimator';
 import DeliverablesChecklist from './components/DeliverablesChecklist';
@@ -42,9 +51,15 @@ import { SAMPLE_REQUESTS } from './data/sampleRequests';
 
 export default function App() {
   const inputRef = useRef(null);
+  const authEmailRef = useRef(null);
   const resultsRef = useRef(null);
 
   const [health, setHealth] = useState(null);
+  const [authUser, setAuthUser] = useState(null);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(() => Boolean(getStoredAuthToken()));
+  const [authMode, setAuthMode] = useState('register');
+  const [sessionNotice, setSessionNotice] = useState('');
+
   const [rawText, setRawText] = useState('');
   const [saveToHistory, setSaveToHistory] = useState(true);
   const [redactPii, setRedactPii] = useState(true);
@@ -63,7 +78,21 @@ export default function App() {
   const [isSavedDrawerOpen, setIsSavedDrawerOpen] = useState(false);
   const [isLoadingSessions, setIsLoadingSessions] = useState(false);
 
+  const clearWorkspaceState = useCallback(() => {
+    setRawText('');
+    setAnalysis(null);
+    setActiveReqId(null);
+    setOutputTab('brief');
+    setCostEstimate(null);
+    setTimelineData(null);
+    setSavedSessions([]);
+    setIsSavedDrawerOpen(false);
+    setError('');
+    setFollowUpError('');
+  }, []);
+
   const refreshSavedSessions = useCallback(async () => {
+    if (!getStoredAuthToken()) return;
     setIsLoadingSessions(true);
     try {
       const items = await listAnalyses();
@@ -76,6 +105,50 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    setUnauthorizedHandler((detail) => {
+      setAuthUser(null);
+      clearWorkspaceState();
+      setAuthMode('login');
+      setSessionNotice(detail || 'Your session expired. Please log in again.');
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [clearWorkspaceState]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const token = getStoredAuthToken();
+    if (!token) {
+      setIsCheckingAuth(false);
+      return;
+    }
+
+    fetchCurrentUser()
+      .then((user) => {
+        if (!cancelled) {
+          setAuthUser(user);
+          setSessionNotice('');
+          refreshSavedSessions();
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err?.status === 401) {
+          setStoredAuthToken(null);
+          setAuthUser(null);
+          setAuthMode('login');
+          setSessionNotice('Your previous session expired. Please sign in again.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsCheckingAuth(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshSavedSessions]);
+
+  useEffect(() => {
     let cancelled = false;
     let attempt = 0;
 
@@ -84,7 +157,6 @@ export default function App() {
         const res = await checkHealth();
         if (!cancelled) {
           setHealth(res);
-          refreshSavedSessions();
         }
       } catch {
         if (cancelled) return;
@@ -102,7 +174,36 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [refreshSavedSessions]);
+  }, []);
+
+  const handleSelectAuthMode = useCallback((mode) => {
+    setAuthMode(mode);
+    setSessionNotice('');
+    setTimeout(() => {
+      document.getElementById('auth-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      authEmailRef.current?.focus();
+    }, 80);
+  }, []);
+
+  const handleAuthSuccess = useCallback(
+    (authData) => {
+      clearWorkspaceState();
+      setAuthUser(authData.user);
+      setSessionNotice('');
+      refreshSavedSessions();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [clearWorkspaceState, refreshSavedSessions]
+  );
+
+  const handleLogout = useCallback(async () => {
+    await logoutUser();
+    setAuthUser(null);
+    clearWorkspaceState();
+    setAuthMode('login');
+    setSessionNotice('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [clearWorkspaceState]);
 
   const scrollToWorkspace = () => {
     inputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -432,10 +533,13 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F4EF] text-[#192231]">
+    <div id="top" className="min-h-screen bg-[#F6F4EF] text-[#192231]">
       <Navbar
         health={health}
+        user={authUser}
         savedCount={savedSessions.length}
+        onOpenAuth={handleSelectAuthMode}
+        onLogout={handleLogout}
         onOpenSaved={() => {
           refreshSavedSessions();
           setIsSavedDrawerOpen(true);
@@ -443,50 +547,99 @@ export default function App() {
         onJumpToWorkspace={scrollToWorkspace}
       />
 
-      <LandingHero
-        onStartAnalysis={scrollToWorkspace}
-        onOpenProjects={() => {
-          refreshSavedSessions();
-          setIsSavedDrawerOpen(true);
-        }}
-        onLoadRestaurantSample={handleLoadRestaurantSample}
-        intakeCard={
-          <RequestInputPanel
-            inputRef={inputRef}
-            rawText={rawText}
-            onChangeText={(val) => {
-              setRawText(val);
-              if (error) setError('');
-            }}
-            saveToHistory={saveToHistory}
-            onToggleSave={setSaveToHistory}
-            redactPii={redactPii}
-            onToggleRedactPii={setRedactPii}
-            onSelectSample={(sampleText) => {
-              setRawText(sampleText);
-              setError('');
-            }}
-            onClear={() => {
-              setRawText('');
-              setError('');
-            }}
-            onSubmit={() => runAnalysisCall(false)}
-            isAnalyzing={isAnalyzing}
-            error={error}
-          />
-        }
-      />
-
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
-        <FreelancerDashboard
-          sessions={savedSessions}
-          activeId={analysis?.id}
-          onSelectSession={handleSelectSession}
-          onDeleteSession={handleDeleteSession}
-          onNewBrief={scrollToWorkspace}
+      {isCheckingAuth ? (
+        <main className="mx-auto flex max-w-6xl items-center justify-center px-4 py-28">
+          <div className="glass-panel-elevated flex items-center gap-3 rounded-2xl px-6 py-4 text-sm text-[#192231]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#AC8E4C]" aria-hidden="true" />
+            <span>Restoring your private scoping workspace...</span>
+          </div>
+        </main>
+      ) : !authUser ? (
+        <LandingHero
+          onSelectAuthMode={handleSelectAuthMode}
+          authCard={
+            <AuthPanel
+              mode={authMode}
+              onChangeMode={setAuthMode}
+              onAuthSuccess={handleAuthSuccess}
+              emailInputRef={authEmailRef}
+              sessionNotice={sessionNotice}
+            />
+          }
         />
+      ) : (
+        <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+          {/* Authenticated Private Workspace & Intake */}
+          <section className="grid items-center gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-5 space-y-4">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#AC8E4C]/35 bg-[#FAF6EC] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8A6F34]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#AC8E4C]" aria-hidden="true" />
+                <span>Private Workspace</span>
+              </div>
 
-        {analysis && (
+              <h1 className="font-serif text-3xl font-bold tracking-tight text-[#192231] sm:text-4xl lg:leading-[1.12]">
+                Welcome back,{' '}
+                <span className="text-[#AC8E4C]">
+                  {authUser.full_name ? authUser.full_name.split(' ')[0] : 'Freelancer'}
+                </span>
+              </h1>
+
+              <p className="text-sm leading-relaxed text-[#575B63]">
+                Quote what&apos;s confirmed. Flag what&apos;s missing. Every analysis, editable
+                brief, deliverable, and follow-up saved here belongs privately to{' '}
+                <strong className="font-semibold text-[#192231]">{authUser.email}</strong>.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleLoadRestaurantSample}
+                  className="btn-secondary !rounded-lg text-xs"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#AC8E4C]" aria-hidden="true" />
+                  <span>Try Restaurant Example</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7">
+              <RequestInputPanel
+                inputRef={inputRef}
+                rawText={rawText}
+                onChangeText={(val) => {
+                  setRawText(val);
+                  if (error) setError('');
+                }}
+                saveToHistory={saveToHistory}
+                onToggleSave={setSaveToHistory}
+                redactPii={redactPii}
+                onToggleRedactPii={setRedactPii}
+                onSelectSample={(sampleText) => {
+                  setRawText(sampleText);
+                  setError('');
+                }}
+                onClear={() => {
+                  setRawText('');
+                  setError('');
+                }}
+                onSubmit={() => runAnalysisCall(false)}
+                isAnalyzing={isAnalyzing}
+                error={error}
+              />
+            </div>
+          </section>
+
+          <FreelancerDashboard
+            userId={authUser.id}
+            userEmail={authUser.email}
+            sessions={savedSessions}
+            activeId={analysis?.id}
+            onSelectSession={handleSelectSession}
+            onDeleteSession={handleDeleteSession}
+            onNewBrief={scrollToWorkspace}
+          />
+
+          {analysis && (
           <div ref={resultsRef} className="space-y-6">
             <ScopeRiskRadar riskAlerts={analysis.risk_alerts} />
 
@@ -709,8 +862,9 @@ export default function App() {
               />
             )}
           </div>
-        )}
-      </main>
+          )}
+        </main>
+      )}
 
       <footer className="no-print border-t border-[#E6E1D6] bg-white/85 py-6 mt-12">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs text-[#575B63] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
@@ -723,15 +877,17 @@ export default function App() {
         </div>
       </footer>
 
-      <SavedSessionsPanel
-        isOpen={isSavedDrawerOpen}
-        sessions={savedSessions}
-        activeId={analysis?.id}
-        isLoading={isLoadingSessions}
-        onClose={() => setIsSavedDrawerOpen(false)}
-        onSelectSession={handleSelectSession}
-        onDeleteSession={handleDeleteSession}
-      />
+      {authUser && (
+        <SavedSessionsPanel
+          isOpen={isSavedDrawerOpen}
+          sessions={savedSessions}
+          activeId={analysis?.id}
+          isLoading={isLoadingSessions}
+          onClose={() => setIsSavedDrawerOpen(false)}
+          onSelectSession={handleSelectSession}
+          onDeleteSession={handleDeleteSession}
+        />
+      )}
     </div>
   );
 }

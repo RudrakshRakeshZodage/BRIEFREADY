@@ -143,6 +143,17 @@ def main() -> None:
         assert health.status_code == 200, f"Health check failed: {health.text}"
         print("Health:", health.json())
 
+        reg = client.post(
+            "/api/auth/register",
+            json={
+                "email": "e2e-runner@briefready.test",
+                "password": "E2ERunnerPassword123",
+                "full_name": "E2E Suite",
+            },
+        )
+        assert reg.status_code == 201, f"E2E user registration failed: {reg.text}"
+        headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
         results_log = []
         for idx, case in enumerate(TEST_CASES):
             if idx > 0:
@@ -150,12 +161,20 @@ def main() -> None:
                 time.sleep(12.0)
 
             print(f"\n[{case['id']}/10] Running: {case['category']}...")
-            resp = client.post("/api/analyze", json={"raw_text": case["raw_text"], "save_to_history": True})
+            resp = client.post(
+                "/api/analyze",
+                headers=headers,
+                json={"raw_text": case["raw_text"], "save_to_history": True},
+            )
             if resp.status_code == 429:
                 wait_s = int(resp.headers.get("retry-after", "15")) + 2
                 print(f"  Rate limited; sleeping {wait_s}s and retrying...")
                 time.sleep(wait_s)
-                resp = client.post("/api/analyze", json={"raw_text": case["raw_text"], "save_to_history": True})
+                resp = client.post(
+                    "/api/analyze",
+                    headers=headers,
+                    json={"raw_text": case["raw_text"], "save_to_history": True},
+                )
 
             assert resp.status_code == 200, f"Case {case['id']} failed ({resp.status_code}): {resp.text}"
             data = resp.json()
@@ -170,7 +189,7 @@ def main() -> None:
                     )
 
             # Verify SQLite persistence round-trip
-            fetched = client.get(f"/api/analyses/{data['id']}")
+            fetched = client.get(f"/api/analyses/{data['id']}", headers=headers)
             assert fetched.status_code == 200
 
             record = {
@@ -205,7 +224,7 @@ def main() -> None:
             )
 
         # Verify SQLite list count and edit mutation on Case 1
-        listed = client.get("/api/analyses").json()
+        listed = client.get("/api/analyses", headers=headers).json()
         assert len(listed) == 10, f"Expected 10 SQLite sessions, got {len(listed)}"
 
         out_path = Path(__file__).resolve().parent / "last_e2e_results.json"

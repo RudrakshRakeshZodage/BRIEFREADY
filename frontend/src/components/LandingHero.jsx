@@ -1,4 +1,4 @@
-import { BookmarkCheck, History, RefreshCw, ShieldAlert, Sparkles } from 'lucide-react';
+import { BookmarkCheck, Lock, RefreshCw, ShieldAlert, Sparkles } from 'lucide-react';
 import { BriefReadyLogo } from './BrandGraphics';
 
 const CAPABILITY_TAGS = [
@@ -9,14 +9,12 @@ const CAPABILITY_TAGS = [
   'Deliverables',
   'Client Questions',
   'Risk Radar',
-  'Export Brief',
+  'Private Sessions',
 ];
 
 export default function LandingHero({
-  intakeCard,
-  onStartAnalysis,
-  onOpenProjects,
-  onLoadRestaurantSample,
+  authCard,
+  onSelectAuthMode,
 }) {
   return (
     <section id="top" className="no-print relative overflow-hidden">
@@ -54,14 +52,8 @@ export default function LandingHero({
             </p>
 
             <p className="text-[15px] leading-relaxed text-[#575B63]">
-              Quote what&apos;s confirmed. Flag what&apos;s missing.{' '}
-              <button
-                type="button"
-                onClick={onLoadRestaurantSample}
-                className="font-semibold text-[#192231] underline decoration-[#AC8E4C] underline-offset-4 hover:text-[#AC8E4C] transition-colors"
-              >
-                Try the restaurant example.
-              </button>
+              Quote what&apos;s confirmed. Flag what&apos;s missing. Sign in or create a free account
+              to analyse project requests in your private scoping dashboard.
             </p>
 
             {/* Diamond-Separated Tag Strip */}
@@ -79,28 +71,28 @@ export default function LandingHero({
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 type="button"
-                onClick={onStartAnalysis}
+                onClick={() => onSelectAuthMode?.('register')}
                 className="btn-primary !rounded-lg text-xs sm:text-sm"
               >
                 Analyse Your Project Request
               </button>
               <button
                 type="button"
-                onClick={onOpenProjects}
+                onClick={() => onSelectAuthMode?.('login')}
                 className="btn-secondary !rounded-lg text-xs sm:text-sm"
               >
-                <History className="h-3.5 w-3.5 text-[#AC8E4C]" aria-hidden="true" />
-                <span>Saved Projects</span>
+                <Lock className="h-3.5 w-3.5 text-[#AC8E4C]" aria-hidden="true" />
+                <span>Sign In to Dashboard</span>
               </button>
             </div>
           </div>
 
-          {/* Right Elevated Request Card */}
-          <div className="lg:col-span-6">{intakeCard}</div>
+          {/* Right Elevated Auth Card */}
+          <div className="lg:col-span-6">{authCard}</div>
         </div>
 
         {/* Section 2: "One workspace for every side of the brief." */}
-        <div className="mt-16 border-t border-[#E6E1D6] pt-12 grid gap-8 lg:grid-cols-12 lg:items-center">
+        <div id="who-its-for" className="mt-16 border-t border-[#E6E1D6] pt-12 grid gap-8 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-6">
             <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#AC8E4C]">
               <span className="h-3.5 w-[2px] bg-[#AC8E4C]" />

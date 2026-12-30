@@ -175,6 +175,22 @@ def _make_client(tmp_path: Path, mode: str = "ok", rate_limit_rpm: int = 20) -> 
     return TestClient(app)
 
 
+def _register_and_headers(
+    client: TestClient,
+    *,
+    email: str = "alice@studio.com",
+    password: str = "SecurePass123",
+    full_name: str = "Alice Studio",
+) -> dict:
+    resp = client.post(
+        "/api/auth/register",
+        json={"email": email, "password": password, "full_name": full_name},
+    )
+    assert resp.status_code == 201, resp.text
+    token = resp.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
 def test_health_and_validation(tmp_path: Path):
     client = _make_client(tmp_path)
     root_resp = client.get("/")
@@ -191,16 +207,22 @@ def test_health_and_validation(tmp_path: Path):
     assert data["database_connected"] is True
     assert data["groq_configured"] is True
 
-    assert client.post("/api/analyze", json={"raw_text": "   "}).status_code == 422
-    assert client.post("/api/analyze", json={"raw_text": "hi"}).status_code == 422
-    assert client.post("/api/analyze", json={"raw_text": "a" * 15001}).status_code == 413
+    # Unauthenticated calls to protected scoping routes must return 401
+    assert client.get("/api/analyses").status_code == 401
+    assert client.post("/api/analyze", json={"raw_text": "Build a website"}).status_code == 401
+
+    headers = _register_and_headers(client)
+    assert client.post("/api/analyze", headers=headers, json={"raw_text": "   "}).status_code == 422
+    assert client.post("/api/analyze", headers=headers, json={"raw_text": "hi"}).status_code == 422
+    assert client.post("/api/analyze", headers=headers, json={"raw_text": "a" * 15001}).status_code == 413
 
 
 def test_end_to_end_sqlite_cache_edits_and_followup_v2(tmp_path: Path):
     client = _make_client(tmp_path)
+    headers = _register_and_headers(client)
     sample = "Build a modern website for our restaurant. We need a menu and contact page. Launch ASAP."
 
-    res = client.post("/api/analyze", json={"raw_text": sample})
+    res = client.post("/api/analyze", headers=headers, json={"raw_text": sample})
     assert res.status_code == 200
     body = res.json()
     analysis_id = body["id"]
@@ -210,14 +232,14 @@ def test_end_to_end_sqlite_cache_edits_and_followup_v2(tmp_path: Path):
     assert body["brief"]["timeline"] == "To be confirmed"
     assert body["brief"]["budget"] == "To be confirmed"
 
-    # Second identical request hits SQLite hash cache
-    cached_res = client.post("/api/analyze", json={"raw_text": sample})
+    # Second identical request by the same user hits SQLite hash cache
+    cached_res = client.post("/api/analyze", headers=headers, json={"raw_text": sample})
     assert cached_res.status_code == 200
     assert cached_res.json()["meta"]["cached"] is True
     assert cached_res.json()["id"] == analysis_id
 
     # Bypass cache creates a fresh analysis ID
-    fresh_res = client.post("/api/analyze", json={"raw_text": sample, "bypass_cache": True})
+    fresh_res = client.post("/api/analyze", headers=headers, json={"raw_text": sample, "bypass_cache": True})
     assert fresh_res.status_code == 200
     assert fresh_res.json()["meta"]["cached"] is False
     assert fresh_res.json()["id"] != analysis_id
@@ -225,6 +247,7 @@ def test_end_to_end_sqlite_cache_edits_and_followup_v2(tmp_path: Path):
     # Follow-up client reply advances original session from v1 -> v2
     followup = client.post(
         f"/api/analyses/{analysis_id}/follow-up",
+        headers=headers,
         json={"reply_text": "We want to launch by June 20, budget is $1,800, and we will send all food photos."},
     )
     assert followup.status_code == 200
@@ -240,26 +263,123 @@ def test_end_to_end_sqlite_cache_edits_and_followup_v2(tmp_path: Path):
     del_id = v2["deliverables"][0]["id"]
     patch_del = client.patch(
         f"/api/analyses/{analysis_id}/deliverables/{del_id}",
+        headers=headers,
         json={"completed": True, "notes": "Waiting on final PDF menu"},
     )
     assert patch_del.status_code == 200
     assert patch_del.json()["completed"] is True
 
     # Reload from SQLite and verify v2 state persisted
-    reloaded = client.get(f"/api/analyses/{analysis_id}").json()
+    reloaded = client.get(f"/api/analyses/{analysis_id}", headers=headers).json()
     assert reloaded["version"] == 2
     assert reloaded["brief"]["budget"] == "$1,800"
     assert reloaded["deliverables"][0]["completed"] is True
 
     # Delete session
-    assert client.delete(f"/api/analyses/{analysis_id}").status_code == 200
-    assert client.get(f"/api/analyses/{analysis_id}").status_code == 404
+    assert client.delete(f"/api/analyses/{analysis_id}", headers=headers).status_code == 200
+    assert client.get(f"/api/analyses/{analysis_id}", headers=headers).status_code == 404
+
+
+def test_auth_lifecycle_and_private_session_isolation(tmp_path: Path):
+    client = _make_client(tmp_path)
+
+    # Validation & duplicate guards
+    assert (
+        client.post("/api/auth/register", json={"email": "bad-email", "password": "Password123"}).status_code
+        == 422
+    )
+    assert (
+        client.post("/api/auth/register", json={"email": "user@test.com", "password": "short"}).status_code
+        == 422
+    )
+
+    alice_headers = _register_and_headers(
+        client,
+        email="Alice@Example.com",
+        password="AliceSecret99",
+        full_name="Alice Vance",
+    )
+    assert client.get("/api/auth/me", headers=alice_headers).json()["email"] == "alice@example.com"
+
+    # Duplicate normalized email rejected
+    dup = client.post(
+        "/api/auth/register",
+        json={"email": "alice@example.com", "password": "AnotherSecret99"},
+    )
+    assert dup.status_code == 409
+
+    # Wrong password and unknown email rejected with 401
+    assert (
+        client.post("/api/auth/login", json={"email": "alice@example.com", "password": "wrong"}).status_code
+        == 401
+    )
+    assert (
+        client.post("/api/auth/login", json={"email": "nobody@example.com", "password": "wrong"}).status_code
+        == 401
+    )
+
+    # Alice creates a scoping analysis
+    sample = "Build a modern website for our restaurant. We need a menu and contact page. Launch ASAP."
+    alice_res = client.post("/api/analyze", headers=alice_headers, json={"raw_text": sample})
+    assert alice_res.status_code == 200
+    alice_id = alice_res.json()["id"]
+    assert len(client.get("/api/analyses", headers=alice_headers).json()) == 1
+
+    # Bob signs up and must NEVER see, mutate, cache-hit, or delete Alice's session
+    bob_headers = _register_and_headers(
+        client,
+        email="bob@example.com",
+        password="BobSecret99",
+        full_name="Bob Builder",
+    )
+    assert client.get("/api/analyses", headers=bob_headers).json() == []
+    assert client.get(f"/api/analyses/{alice_id}", headers=bob_headers).status_code == 404
+    assert (
+        client.post(
+            f"/api/analyses/{alice_id}/follow-up",
+            headers=bob_headers,
+            json={"reply_text": "Attempting cross-user follow-up update cleanly"},
+        ).status_code
+        == 404
+    )
+    assert (
+        client.post(
+            f"/api/analyses/{alice_id}/deliverables",
+            headers=bob_headers,
+            json={"title": "Unauthorized deliverable", "notes": ""},
+        ).status_code
+        == 404
+    )
+    assert client.delete(f"/api/analyses/{alice_id}", headers=bob_headers).status_code == 404
+
+    # Identical request from Bob must NOT hit Alice's cached session
+    bob_res = client.post("/api/analyze", headers=bob_headers, json={"raw_text": sample})
+    assert bob_res.status_code == 200
+    assert bob_res.json()["meta"]["cached"] is False
+    assert bob_res.json()["id"] != alice_id
+
+    # Alice logs out -> token is revoked in SQLite
+    assert client.post("/api/auth/logout", headers=alice_headers).status_code == 200
+    assert client.get("/api/auth/me", headers=alice_headers).status_code == 401
+    assert client.get("/api/analyses", headers=alice_headers).status_code == 401
+
+    # Alice logs back in -> still retains only Alice's private data
+    login_resp = client.post(
+        "/api/auth/login",
+        json={"email": "alice@example.com", "password": "AliceSecret99"},
+    )
+    assert login_resp.status_code == 200
+    new_alice_headers = {"Authorization": f"Bearer {login_resp.json()['access_token']}"}
+    alice_list = client.get("/api/analyses", headers=new_alice_headers).json()
+    assert [row["id"] for row in alice_list] == [alice_id]
 
 
 def test_fallback_model_and_rate_limit_error_handling(tmp_path: Path):
     fallback_client = _make_client(tmp_path, mode="fallback_after_first")
+    fb_headers = _register_and_headers(fallback_client, email="fb@test.com")
     res = fallback_client.post(
         "/api/analyze",
+        headers=fb_headers,
         json={"raw_text": "Build a modern website for our restaurant. We need a menu and contact page. Launch ASAP."},
     )
     assert res.status_code == 200
@@ -267,8 +387,10 @@ def test_fallback_model_and_rate_limit_error_handling(tmp_path: Path):
     assert res.json()["meta"]["model_used"] == "openai/gpt-oss-20b"
 
     rl_client = _make_client(tmp_path, mode="rate_limit")
+    rl_headers = _register_and_headers(rl_client, email="rl@test.com")
     rl_res = rl_client.post(
         "/api/analyze",
+        headers=rl_headers,
         json={"raw_text": "Build a modern website for our restaurant. We need a menu and contact page."},
     )
     assert rl_res.status_code == 429

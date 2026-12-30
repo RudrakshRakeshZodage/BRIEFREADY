@@ -1,14 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Bookmark, Check, CheckCircle2, Clock, FolderKanban, Pencil, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { EmptyProjectsIllustration } from './BrandGraphics';
 
 export default function FreelancerDashboard({
+  userId = 'anon',
+  userEmail = '',
   sessions = [],
   activeId,
   onSelectSession,
   onDeleteSession,
   onNewBrief,
 }) {
+  const titlesStorageKey = `briefready_custom_titles_${userId || 'anon'}`;
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('newest');
@@ -17,11 +20,21 @@ export default function FreelancerDashboard({
   const [editTitle, setEditTitle] = useState('');
   const [customTitles, setCustomTitles] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('briefready_custom_titles') || '{}');
+      return JSON.parse(localStorage.getItem(titlesStorageKey) || '{}');
     } catch {
       return {};
     }
   });
+
+  useEffect(() => {
+    try {
+      setCustomTitles(JSON.parse(localStorage.getItem(titlesStorageKey) || '{}'));
+    } catch {
+      setCustomTitles({});
+    }
+    setEditingId(null);
+    setConfirmDeleteId(null);
+  }, [titlesStorageKey]);
 
   const getProjectTitle = (item) =>
     customTitles[item.id] || item.title || item.project_title || 'Untitled Project';
@@ -32,7 +45,7 @@ export default function FreelancerDashboard({
       const next = { ...customTitles, [id]: trimmed };
       setCustomTitles(next);
       try {
-        localStorage.setItem('briefready_custom_titles', JSON.stringify(next));
+        localStorage.setItem(titlesStorageKey, JSON.stringify(next));
       } catch {
         // ignore
       }
@@ -62,7 +75,7 @@ export default function FreelancerDashboard({
         if (sortBy === 'oldest') return new Date(a.created_at) - new Date(b.created_at);
         return getProjectTitle(a).localeCompare(getProjectTitle(b));
       });
-  }, [sessions, query, statusFilter, sortBy]);
+  }, [sessions, query, statusFilter, sortBy, customTitles]);
 
   return (
     <section id="dashboard" className="no-print glass-panel rounded-2xl p-5 sm:p-6 space-y-5">
@@ -75,7 +88,9 @@ export default function FreelancerDashboard({
             Project Dashboard
           </h2>
           <p className="text-xs text-[#5e636b] mt-0.5">
-            Live overview of your saved scoping briefs and clarification status.
+            {userEmail
+              ? `Private workspace for ${userEmail} — saved briefs and clarifications remain isolated to your account.`
+              : 'Live overview of your saved scoping briefs and clarification status.'}
           </p>
         </div>
 

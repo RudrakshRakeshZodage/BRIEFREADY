@@ -20,6 +20,7 @@ from app.models import (
     ScopeRiskAlert,
     TextSpan,
     UpdateBriefRequest,
+    UserPublic,
     VerificationSummary,
     VerifiedRequirement,
 )
@@ -28,8 +29,25 @@ from app.models import (
 SCHEMA_SQL = """
 PRAGMA foreign_keys = ON;
 
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    full_name TEXT NOT NULL DEFAULT '',
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS analyses (
     id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL DEFAULT '',
     version INTEGER NOT NULL DEFAULT 1,
     title TEXT NOT NULL,
     raw_text TEXT NOT NULL,
@@ -95,6 +113,8 @@ CREATE TABLE IF NOT EXISTS clarification_questions (
     FOREIGN KEY (analysis_id) REFERENCES analyses(id) ON DELETE CASCADE
 );
 
+CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id ON user_sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_analyses_updated_at ON analyses(updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_req_analysis_id ON requirements(analysis_id, sort_order);
 CREATE INDEX IF NOT EXISTS idx_del_analysis_id ON deliverables(analysis_id, sort_order);
@@ -139,6 +159,12 @@ class SQLiteRepository:
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_analyses_hash ON analyses(raw_text_hash);"
             )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_analyses_user_updated ON analyses(user_id, updated_at DESC);"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_analyses_user_hash ON analyses(user_id, raw_text_hash);"
+            )
 
     @staticmethod
     def _migrate_columns(conn: sqlite3.Connection) -> None:
@@ -147,6 +173,7 @@ class SQLiteRepository:
             for row in conn.execute("PRAGMA table_info(analyses)").fetchall()
         }
         migrations_analyses = {
+            "user_id": "ALTER TABLE analyses ADD COLUMN user_id TEXT NOT NULL DEFAULT '';",
             "version": "ALTER TABLE analyses ADD COLUMN version INTEGER NOT NULL DEFAULT 1;",
             "raw_text_hash": "ALTER TABLE analyses ADD COLUMN raw_text_hash TEXT NOT NULL DEFAULT '';",
             "pii_redaction_json": "ALTER TABLE analyses ADD COLUMN pii_redaction_json TEXT NOT NULL DEFAULT '{}';",
@@ -174,37 +201,156 @@ class SQLiteRepository:
         except sqlite3.Error:
             return False, 0
 
-    def find_cached_analysis_by_hash(self, raw_text_hash: str) -> Optional[AnalysisResult]:
-        """Return the most recent initial (v1) analysis matching `raw_text_hash` if stored."""
+    # --- User & Private Session Persistence ---
+
+    def create_user(
+        self,
+        *,
+        user_id: str,
+        email: str,
+        full_name: str,
+        password_hash: str,
+        created_at: str,
+    ) -> Optional[UserPublic]:
+        """Insert a new user; return None if email is already registered."""
+        try:
+            with self._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO users (id, email, full_name, password_hash, created_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (user_id, email, full_name, password_hash, created_at),
+                )
+        except sqlite3.IntegrityError:
+            return None
+        return UserPublic(
+            id=user_id,
+            email=email,
+            full_name=full_name,
+            created_at=created_at,
+        )
+
+    def get_user_by_email(self, email: str) -> Optional[Tuple[UserPublic, str]]:
+        """Look up user record and password_hash by normalized email."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT id, email, full_name, password_hash, created_at FROM users WHERE email = ?",
+                (email,),
+            ).fetchone()
+        if row is None:
+            return None
+        return (
+            UserPublic(
+                id=row["id"],
+                email=row["email"],
+                full_name=row["full_name"],
+                created_at=row["created_at"],
+            ),
+            row["password_hash"],
+        )
+
+    def create_session(
+        self,
+        *,
+        token_hash: str,
+        user_id: str,
+        created_at: str,
+        expires_at: str,
+    ) -> None:
+        """Persist a hashed session bearer token linked to a user."""
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO user_sessions (token_hash, user_id, created_at, expires_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (token_hash, user_id, created_at, expires_at),
+            )
+
+    def get_user_by_session_token(
+        self,
+        token_hash: str,
+        *,
+        now_iso: str,
+    ) -> Optional[UserPublic]:
+        """Resolve an active, non-expired session token hash to its UserPublic."""
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT u.id, u.email, u.full_name, u.created_at, s.expires_at
+                FROM user_sessions s
+                JOIN users u ON u.id = s.user_id
+                WHERE s.token_hash = ?
+                """,
+                (token_hash,),
+            ).fetchone()
+            if row is None:
+                return None
+            if row["expires_at"] <= now_iso:
+                conn.execute("DELETE FROM user_sessions WHERE token_hash = ?", (token_hash,))
+                return None
+        return UserPublic(
+            id=row["id"],
+            email=row["email"],
+            full_name=row["full_name"],
+            created_at=row["created_at"],
+        )
+
+    def delete_session(self, token_hash: str) -> bool:
+        """Revoke a bearer session token."""
+        with self._connect() as conn:
+            cur = conn.execute(
+                "DELETE FROM user_sessions WHERE token_hash = ?",
+                (token_hash,),
+            )
+            return cur.rowcount > 0
+
+    # --- Per-User Private Scoping Analyses ---
+
+    def find_cached_analysis_by_hash(
+        self,
+        raw_text_hash: str,
+        *,
+        user_id: str,
+    ) -> Optional[AnalysisResult]:
+        """Return this user's most recent initial (v1) analysis matching `raw_text_hash` if stored."""
         with self._connect() as conn:
             row = conn.execute(
                 """
                 SELECT id FROM analyses
-                WHERE raw_text_hash = ? AND version = 1
+                WHERE user_id = ? AND raw_text_hash = ? AND version = 1
                 ORDER BY created_at DESC
                 LIMIT 1
                 """,
-                (raw_text_hash,),
+                (user_id, raw_text_hash),
             ).fetchone()
         if row is None:
             return None
-        return self.get_analysis(row["id"])
+        return self.get_analysis(row["id"], user_id=user_id)
 
-    def save_analysis(self, result: AnalysisResult, raw_text_hash: str = "") -> None:
-        """Persist a full AnalysisResult atomically into SQLite."""
+    def save_analysis(
+        self,
+        result: AnalysisResult,
+        raw_text_hash: str = "",
+        *,
+        user_id: str,
+    ) -> None:
+        """Persist a full AnalysisResult atomically scoped to `user_id`."""
         text_hash = raw_text_hash or compute_text_hash(result.raw_text)
         with self._connect() as conn:
             conn.execute(
                 """
                 INSERT INTO analyses (
-                    id, version, title, raw_text, raw_text_hash, char_count,
+                    id, user_id, version, title, raw_text, raw_text_hash, char_count,
                     model_used, fallback_used, latency_ms, pii_hints_json,
                     pii_redaction_json, verification_summary_json, risk_alerts_json,
                     brief_json, revisions_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     result.id,
+                    user_id,
                     result.version,
                     result.title,
                     result.raw_text,
@@ -225,10 +371,10 @@ class SQLiteRepository:
             )
             self._insert_children(conn, result)
 
-    def save_followup_update(self, result: AnalysisResult) -> None:
-        """Update an existing scoping session after a client follow-up reply."""
+    def save_followup_update(self, result: AnalysisResult, *, user_id: str) -> bool:
+        """Update an existing scoping session owned by `user_id` after a client follow-up reply."""
         with self._connect() as conn:
-            conn.execute(
+            cur = conn.execute(
                 """
                 UPDATE analyses
                 SET version = ?, raw_text = ?, char_count = ?, model_used = ?,
@@ -236,7 +382,7 @@ class SQLiteRepository:
                     pii_redaction_json = ?, verification_summary_json = ?,
                     risk_alerts_json = ?, brief_json = ?, revisions_json = ?,
                     updated_at = ?
-                WHERE id = ?
+                WHERE id = ? AND user_id = ?
                 """,
                 (
                     result.version,
@@ -253,12 +399,16 @@ class SQLiteRepository:
                     json.dumps([rev.model_dump() for rev in result.revisions]),
                     result.updated_at,
                     result.id,
+                    user_id,
                 ),
             )
+            if cur.rowcount == 0:
+                return False
             conn.execute("DELETE FROM requirements WHERE analysis_id = ?", (result.id,))
             conn.execute("DELETE FROM deliverables WHERE analysis_id = ?", (result.id,))
             conn.execute("DELETE FROM clarification_questions WHERE analysis_id = ?", (result.id,))
             self._insert_children(conn, result)
+        return True
 
     @staticmethod
     def _insert_children(conn: sqlite3.Connection, result: AnalysisResult) -> None:
@@ -337,17 +487,18 @@ class SQLiteRepository:
                 ),
             )
 
-    def list_analyses(self, limit: int = 50) -> List[AnalysisListItem]:
+    def list_analyses(self, *, user_id: str, limit: int = 50) -> List[AnalysisListItem]:
         with self._connect() as conn:
             rows = conn.execute(
                 """
                 SELECT id, version, title, raw_text, char_count, model_used,
                        verification_summary_json, risk_alerts_json, created_at, updated_at
                 FROM analyses
+                WHERE user_id = ?
                 ORDER BY updated_at DESC
                 LIMIT ?
                 """,
-                (limit,),
+                (user_id, limit),
             ).fetchall()
 
         items: List[AnalysisListItem] = []
@@ -377,11 +528,11 @@ class SQLiteRepository:
             )
         return items
 
-    def get_analysis(self, analysis_id: str) -> Optional[AnalysisResult]:
+    def get_analysis(self, analysis_id: str, *, user_id: str) -> Optional[AnalysisResult]:
         with self._connect() as conn:
             analysis_row = conn.execute(
-                "SELECT * FROM analyses WHERE id = ?",
-                (analysis_id,),
+                "SELECT * FROM analyses WHERE id = ? AND user_id = ?",
+                (analysis_id, user_id),
             ).fetchone()
             if analysis_row is None:
                 return None
@@ -443,12 +594,14 @@ class SQLiteRepository:
         analysis_id: str,
         payload: UpdateBriefRequest,
         updated_at: str,
+        *,
+        user_id: str,
     ) -> Optional[ProjectBrief]:
         brief = ProjectBrief(**payload.model_dump())
         with self._connect() as conn:
             cur = conn.execute(
-                "UPDATE analyses SET brief_json = ?, updated_at = ? WHERE id = ?",
-                (brief.model_dump_json(), updated_at, analysis_id),
+                "UPDATE analyses SET brief_json = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+                (brief.model_dump_json(), updated_at, analysis_id, user_id),
             )
             if cur.rowcount == 0:
                 return None
@@ -458,6 +611,7 @@ class SQLiteRepository:
         self,
         analysis_id: str,
         *,
+        user_id: str,
         deliverable_id: str,
         title: str,
         notes: str,
@@ -465,8 +619,8 @@ class SQLiteRepository:
     ) -> Optional[DeliverableItem]:
         with self._connect() as conn:
             exists = conn.execute(
-                "SELECT 1 FROM analyses WHERE id = ?",
-                (analysis_id,),
+                "SELECT 1 FROM analyses WHERE id = ? AND user_id = ?",
+                (analysis_id, user_id),
             ).fetchone()
             if exists is None:
                 return None
@@ -485,8 +639,8 @@ class SQLiteRepository:
                 (deliverable_id, analysis_id, next_order, title.strip(), "", 0, 0, notes.strip()),
             )
             conn.execute(
-                "UPDATE analyses SET updated_at = ? WHERE id = ?",
-                (updated_at, analysis_id),
+                "UPDATE analyses SET updated_at = ? WHERE id = ? AND user_id = ?",
+                (updated_at, analysis_id, user_id),
             )
             created_row = conn.execute(
                 "SELECT * FROM deliverables WHERE id = ? AND analysis_id = ?",
@@ -499,6 +653,7 @@ class SQLiteRepository:
         analysis_id: str,
         deliverable_id: str,
         *,
+        user_id: str,
         title: Optional[str] = None,
         completed: Optional[bool] = None,
         notes: Optional[str] = None,
@@ -506,8 +661,12 @@ class SQLiteRepository:
     ) -> Optional[DeliverableItem]:
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT * FROM deliverables WHERE id = ? AND analysis_id = ?",
-                (deliverable_id, analysis_id),
+                """
+                SELECT d.* FROM deliverables d
+                JOIN analyses a ON a.id = d.analysis_id
+                WHERE d.id = ? AND d.analysis_id = ? AND a.user_id = ?
+                """,
+                (deliverable_id, analysis_id, user_id),
             ).fetchone()
             if row is None:
                 return None
@@ -521,8 +680,8 @@ class SQLiteRepository:
                 (new_title, new_completed, new_notes, deliverable_id, analysis_id),
             )
             conn.execute(
-                "UPDATE analyses SET updated_at = ? WHERE id = ?",
-                (updated_at, analysis_id),
+                "UPDATE analyses SET updated_at = ? WHERE id = ? AND user_id = ?",
+                (updated_at, analysis_id, user_id),
             )
             updated_row = conn.execute(
                 "SELECT * FROM deliverables WHERE id = ? AND analysis_id = ?",
@@ -535,18 +694,23 @@ class SQLiteRepository:
         analysis_id: str,
         deliverable_id: str,
         *,
+        user_id: str,
         updated_at: str,
     ) -> bool:
         with self._connect() as conn:
             cur = conn.execute(
-                "DELETE FROM deliverables WHERE id = ? AND analysis_id = ?",
-                (deliverable_id, analysis_id),
+                """
+                DELETE FROM deliverables
+                WHERE id = ? AND analysis_id = ?
+                  AND EXISTS (SELECT 1 FROM analyses a WHERE a.id = deliverables.analysis_id AND a.user_id = ?)
+                """,
+                (deliverable_id, analysis_id, user_id),
             )
             if cur.rowcount == 0:
                 return False
             conn.execute(
-                "UPDATE analyses SET updated_at = ? WHERE id = ?",
-                (updated_at, analysis_id),
+                "UPDATE analyses SET updated_at = ? WHERE id = ? AND user_id = ?",
+                (updated_at, analysis_id, user_id),
             )
         return True
 
@@ -555,6 +719,7 @@ class SQLiteRepository:
         analysis_id: str,
         requirement_id: str,
         *,
+        user_id: str,
         classification: Optional[Classification],
         human_reviewed: Optional[bool],
         review_note: Optional[str],
@@ -563,8 +728,12 @@ class SQLiteRepository:
     ) -> Optional[Tuple[VerifiedRequirement, VerificationSummary]]:
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT * FROM requirements WHERE id = ? AND analysis_id = ?",
-                (requirement_id, analysis_id),
+                """
+                SELECT r.* FROM requirements r
+                JOIN analyses a ON a.id = r.analysis_id
+                WHERE r.id = ? AND r.analysis_id = ? AND a.user_id = ?
+                """,
+                (requirement_id, analysis_id, user_id),
             ).fetchone()
             if row is None:
                 return None
@@ -611,8 +780,8 @@ class SQLiteRepository:
             new_summary = summary_recalculator(all_reqs)
 
             conn.execute(
-                "UPDATE analyses SET verification_summary_json = ?, updated_at = ? WHERE id = ?",
-                (new_summary.model_dump_json(), updated_at, analysis_id),
+                "UPDATE analyses SET verification_summary_json = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+                (new_summary.model_dump_json(), updated_at, analysis_id, user_id),
             )
 
             updated_req = next(r for r in all_reqs if r.id == requirement_id)
@@ -623,19 +792,25 @@ class SQLiteRepository:
         analysis_id: str,
         question_id: str,
         *,
+        user_id: str,
         resolved: bool,
         updated_at: str,
     ) -> Optional[ClarificationQuestion]:
         with self._connect() as conn:
             cur = conn.execute(
-                "UPDATE clarification_questions SET resolved = ? WHERE id = ? AND analysis_id = ?",
-                (1 if resolved else 0, question_id, analysis_id),
+                """
+                UPDATE clarification_questions
+                SET resolved = ?
+                WHERE id = ? AND analysis_id = ?
+                  AND EXISTS (SELECT 1 FROM analyses a WHERE a.id = clarification_questions.analysis_id AND a.user_id = ?)
+                """,
+                (1 if resolved else 0, question_id, analysis_id, user_id),
             )
             if cur.rowcount == 0:
                 return None
             conn.execute(
-                "UPDATE analyses SET updated_at = ? WHERE id = ?",
-                (updated_at, analysis_id),
+                "UPDATE analyses SET updated_at = ? WHERE id = ? AND user_id = ?",
+                (updated_at, analysis_id, user_id),
             )
             row = conn.execute(
                 "SELECT * FROM clarification_questions WHERE id = ? AND analysis_id = ?",
@@ -643,9 +818,12 @@ class SQLiteRepository:
             ).fetchone()
         return self._row_to_question(row)
 
-    def delete_analysis(self, analysis_id: str) -> bool:
+    def delete_analysis(self, analysis_id: str, *, user_id: str) -> bool:
         with self._connect() as conn:
-            cur = conn.execute("DELETE FROM analyses WHERE id = ?", (analysis_id,))
+            cur = conn.execute(
+                "DELETE FROM analyses WHERE id = ? AND user_id = ?",
+                (analysis_id, user_id),
+            )
             return cur.rowcount > 0
 
     @staticmethod

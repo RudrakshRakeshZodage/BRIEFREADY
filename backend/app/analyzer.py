@@ -44,11 +44,12 @@ class ScopingOrchestrator:
         self,
         raw_text: str,
         *,
+        user_id: str,
         save_to_history: bool = True,
         redact_pii: bool = True,
         bypass_cache: bool = False,
     ) -> AnalysisResult:
-        """Validate/sanitize text, check SQLite cache, redact PII if enabled, query Groq, verify, and persist."""
+        """Validate/sanitize text, check user-scoped SQLite cache, redact PII if enabled, query Groq, verify, and persist."""
         started = time.perf_counter()
         cleaned_text, pii_hints = sanitize_client_request(
             raw_text,
@@ -58,7 +59,7 @@ class ScopingOrchestrator:
         text_hash = compute_text_hash(cleaned_text)
 
         if not bypass_cache:
-            cached = self.repository.find_cached_analysis_by_hash(text_hash)
+            cached = self.repository.find_cached_analysis_by_hash(text_hash, user_id=user_id)
             if cached is not None:
                 elapsed_ms = max(1, int((time.perf_counter() - started) * 1000))
                 cached.meta.cached = True
@@ -136,7 +137,7 @@ class ScopingOrchestrator:
         )
 
         if save_to_history:
-            self.repository.save_analysis(result, raw_text_hash=text_hash)
+            self.repository.save_analysis(result, raw_text_hash=text_hash, user_id=user_id)
 
         return result
 
@@ -145,10 +146,11 @@ class ScopingOrchestrator:
         analysis_id: str,
         reply_text: str,
         *,
+        user_id: str,
         redact_pii: bool = True,
     ) -> Optional[AnalysisResult]:
-        """Process a follow-up client reply against an existing saved SQLite scoping session."""
-        existing = self.repository.get_analysis(analysis_id)
+        """Process a follow-up client reply against an existing user-owned SQLite scoping session."""
+        existing = self.repository.get_analysis(analysis_id, user_id=user_id)
         if existing is None:
             return None
 
@@ -231,5 +233,5 @@ class ScopingOrchestrator:
             ),
         )
 
-        self.repository.save_followup_update(updated_result)
+        self.repository.save_followup_update(updated_result, user_id=user_id)
         return updated_result

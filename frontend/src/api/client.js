@@ -1,4 +1,31 @@
 const RAW_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+const TOKEN_STORAGE_KEY = 'briefready_auth_token';
+
+let onUnauthorizedCallback = null;
+
+export function setUnauthorizedHandler(handler) {
+  onUnauthorizedCallback = typeof handler === 'function' ? handler : null;
+}
+
+export function getStoredAuthToken() {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setStoredAuthToken(token) {
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function buildUrl(path) {
   return `${RAW_BASE}${path}`;
@@ -15,19 +42,28 @@ export class ApiError extends Error {
 
 async function request(path, options = {}) {
   const controller = new AbortController();
-  const timeoutMs = options.timeoutMs ?? 45000;
+  const {
+    timeoutMs = 45000,
+    headers: customHeaders = {},
+    skipAuthRedirect = false,
+    ...fetchOptions
+  } = options;
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  const token = getStoredAuthToken();
+  const headers = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...customHeaders,
+  };
 
   let response;
   try {
     response = await fetch(buildUrl(path), {
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        ...(options.headers || {}),
-      },
+      ...fetchOptions,
+      headers,
       signal: controller.signal,
-      ...options,
     });
   } catch (err) {
     if (err?.name === 'AbortError') {
@@ -56,12 +92,63 @@ async function request(path, options = {}) {
     } catch {
       // Ignore non-JSON error body
     }
+    if (response.status === 401 && !skipAuthRedirect && onUnauthorizedCallback) {
+      setStoredAuthToken(null);
+      onUnauthorizedCallback(detail);
+    }
     const retryHeader = response.headers.get('retry-after');
     const retryAfter = retryHeader ? Number.parseInt(retryHeader, 10) : null;
     throw new ApiError(detail, response.status, Number.isFinite(retryAfter) ? retryAfter : null);
   }
 
   return response.json();
+}
+
+export async function registerUser({ fullName = '', email, password }) {
+  const data = await request('/api/auth/register', {
+    method: 'POST',
+    skipAuthRedirect: true,
+    body: JSON.stringify({
+      full_name: fullName,
+      email,
+      password,
+    }),
+  });
+  if (data?.access_token) {
+    setStoredAuthToken(data.access_token);
+  }
+  return data;
+}
+
+export async function loginUser({ email, password }) {
+  const data = await request('/api/auth/login', {
+    method: 'POST',
+    skipAuthRedirect: true,
+    body: JSON.stringify({ email, password }),
+  });
+  if (data?.access_token) {
+    setStoredAuthToken(data.access_token);
+  }
+  return data;
+}
+
+export function fetchCurrentUser() {
+  return request('/api/auth/me', { skipAuthRedirect: true });
+}
+
+export async function logoutUser() {
+  try {
+    if (getStoredAuthToken()) {
+      await request('/api/auth/logout', {
+        method: 'POST',
+        skipAuthRedirect: true,
+      });
+    }
+  } catch {
+    // Ignore logout network/expired token errors; local token must still clear
+  } finally {
+    setStoredAuthToken(null);
+  }
 }
 
 export function checkHealth() {

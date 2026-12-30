@@ -2,7 +2,8 @@
 
 from contextlib import asynccontextmanager
 import logging
-from typing import List
+from typing import List, Optional
+import uuid
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,6 +11,15 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.analyzer import ScopingOrchestrator, utc_now_iso
+from app.auth import (
+    generate_session_token,
+    get_current_user,
+    hash_password,
+    hash_session_token,
+    session_expiry_iso,
+    verify_dummy_password,
+    verify_password,
+)
 from app.config import Settings, get_settings
 from app.database import SQLiteRepository
 from app.groq_client import (
@@ -22,16 +32,21 @@ from app.models import (
     AnalysisListItem,
     AnalysisResult,
     AnalyzeRequest,
+    AuthResponse,
     ClarificationQuestion,
+    CreateDeliverableRequest,
     DeliverableItem,
     FollowUpRequest,
     HealthResponse,
+    LogoutResponse,
     ProjectBrief,
     UpdateBriefRequest,
-    CreateDeliverableRequest,
     UpdateDeliverableRequest,
     UpdateQuestionRequest,
     UpdateRequirementRequest,
+    UserLoginRequest,
+    UserPublic,
+    UserRegisterRequest,
     VerificationSummary,
     VerifiedRequirement,
 )
@@ -93,7 +108,7 @@ def create_app(
         allow_origin_regex=settings.cors_origin_regex or None,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "Accept"],
+        allow_headers=["Content-Type", "Accept", "Authorization"],
     )
 
     @app.middleware("http")
@@ -163,6 +178,89 @@ def create_app(
         )
 
     @app.post(
+        "/api/auth/register",
+        response_model=AuthResponse,
+        status_code=201,
+        tags=["Authentication"],
+        dependencies=[Depends(enforce_rate_limit)],
+    )
+    def register_user(
+        payload: UserRegisterRequest,
+        repo: SQLiteRepository = Depends(get_repo),
+    ) -> AuthResponse:
+        now = utc_now_iso()
+        user_id = f"usr_{uuid.uuid4().hex[:12]}"
+        created = repo.create_user(
+            user_id=user_id,
+            email=payload.email,
+            full_name=payload.full_name,
+            password_hash=hash_password(payload.password),
+            created_at=now,
+        )
+        if created is None:
+            raise HTTPException(
+                status_code=409,
+                detail="An account with this email already exists. Please log in instead.",
+            )
+
+        raw_token, token_hash = generate_session_token()
+        repo.create_session(
+            token_hash=token_hash,
+            user_id=created.id,
+            created_at=now,
+            expires_at=session_expiry_iso(),
+        )
+        logger.info("Registered user id=%s", created.id)
+        return AuthResponse(access_token=raw_token, user=created)
+
+    @app.post(
+        "/api/auth/login",
+        response_model=AuthResponse,
+        tags=["Authentication"],
+        dependencies=[Depends(enforce_rate_limit)],
+    )
+    def login_user(
+        payload: UserLoginRequest,
+        repo: SQLiteRepository = Depends(get_repo),
+    ) -> AuthResponse:
+        found = repo.get_user_by_email(payload.email)
+        if found is None:
+            verify_dummy_password(payload.password)
+            raise HTTPException(status_code=401, detail="Invalid email or password.")
+
+        user, stored_hash = found
+        if not verify_password(payload.password, stored_hash):
+            raise HTTPException(status_code=401, detail="Invalid email or password.")
+
+        now = utc_now_iso()
+        raw_token, token_hash = generate_session_token()
+        repo.create_session(
+            token_hash=token_hash,
+            user_id=user.id,
+            created_at=now,
+            expires_at=session_expiry_iso(),
+        )
+        return AuthResponse(access_token=raw_token, user=user)
+
+    @app.get("/api/auth/me", response_model=UserPublic, tags=["Authentication"])
+    def get_authenticated_user(
+        current_user: UserPublic = Depends(get_current_user),
+    ) -> UserPublic:
+        return current_user
+
+    @app.post("/api/auth/logout", response_model=LogoutResponse, tags=["Authentication"])
+    def logout_user(
+        request: Request,
+        repo: SQLiteRepository = Depends(get_repo),
+    ) -> LogoutResponse:
+        auth_header: Optional[str] = request.headers.get("authorization")
+        if auth_header and auth_header.lower().startswith("bearer "):
+            raw_token = auth_header[7:].strip()
+            if raw_token:
+                repo.delete_session(hash_session_token(raw_token))
+        return LogoutResponse(logged_out=True)
+
+    @app.post(
         "/api/analyze",
         response_model=AnalysisResult,
         tags=["Scoping Analysis"],
@@ -170,18 +268,21 @@ def create_app(
     )
     def analyze_client_request(
         payload: AnalyzeRequest,
+        current_user: UserPublic = Depends(get_current_user),
         orch: ScopingOrchestrator = Depends(get_orchestrator),
     ) -> AnalysisResult:
         try:
             result = orch.run_analysis(
                 raw_text=payload.raw_text,
+                user_id=current_user.id,
                 save_to_history=payload.save_to_history,
                 redact_pii=payload.redact_pii,
                 bypass_cache=payload.bypass_cache,
             )
             logger.info(
-                "Analysis completed: id=%s v=%s model=%s cached=%s latency_ms=%s chars=%s",
+                "Analysis completed: id=%s user=%s v=%s model=%s cached=%s latency_ms=%s chars=%s",
                 result.id,
+                current_user.id,
                 result.version,
                 result.meta.model_used,
                 result.meta.cached,
@@ -211,19 +312,22 @@ def create_app(
     def analyze_followup_reply(
         analysis_id: str,
         payload: FollowUpRequest,
+        current_user: UserPublic = Depends(get_current_user),
         orch: ScopingOrchestrator = Depends(get_orchestrator),
     ) -> AnalysisResult:
         try:
             result = orch.run_followup(
                 analysis_id=analysis_id,
                 reply_text=payload.reply_text,
+                user_id=current_user.id,
                 redact_pii=payload.redact_pii,
             )
             if result is None:
                 raise HTTPException(status_code=404, detail="Scoping session not found.")
             logger.info(
-                "Follow-up resolved: id=%s v=%s model=%s latency_ms=%s",
+                "Follow-up resolved: id=%s user=%s v=%s model=%s latency_ms=%s",
                 result.id,
+                current_user.id,
                 result.version,
                 result.meta.model_used,
                 result.meta.latency_ms,
@@ -245,16 +349,18 @@ def create_app(
     @app.get("/api/analyses", response_model=List[AnalysisListItem], tags=["SQLite Workspace"])
     def list_saved_analyses(
         limit: int = Query(default=50, ge=1, le=200),
+        current_user: UserPublic = Depends(get_current_user),
         repo: SQLiteRepository = Depends(get_repo),
     ) -> List[AnalysisListItem]:
-        return repo.list_analyses(limit=limit)
+        return repo.list_analyses(user_id=current_user.id, limit=limit)
 
     @app.get("/api/analyses/{analysis_id}", response_model=AnalysisResult, tags=["SQLite Workspace"])
     def get_saved_analysis(
         analysis_id: str,
+        current_user: UserPublic = Depends(get_current_user),
         repo: SQLiteRepository = Depends(get_repo),
     ) -> AnalysisResult:
-        result = repo.get_analysis(analysis_id)
+        result = repo.get_analysis(analysis_id, user_id=current_user.id)
         if result is None:
             raise HTTPException(status_code=404, detail="Scoping session not found.")
         return result
@@ -263,9 +369,15 @@ def create_app(
     def update_saved_brief(
         analysis_id: str,
         payload: UpdateBriefRequest,
+        current_user: UserPublic = Depends(get_current_user),
         repo: SQLiteRepository = Depends(get_repo),
     ) -> ProjectBrief:
-        updated = repo.update_brief(analysis_id, payload, updated_at=utc_now_iso())
+        updated = repo.update_brief(
+            analysis_id,
+            payload,
+            updated_at=utc_now_iso(),
+            user_id=current_user.id,
+        )
         if updated is None:
             raise HTTPException(status_code=404, detail="Scoping session not found.")
         return updated
@@ -278,11 +390,12 @@ def create_app(
     def create_saved_deliverable(
         analysis_id: str,
         payload: CreateDeliverableRequest,
+        current_user: UserPublic = Depends(get_current_user),
         repo: SQLiteRepository = Depends(get_repo),
     ) -> DeliverableItem:
-        import uuid
         created = repo.create_deliverable(
             analysis_id,
+            user_id=current_user.id,
             deliverable_id=f"del_{uuid.uuid4().hex[:10]}",
             title=payload.title,
             notes=payload.notes,
@@ -301,11 +414,13 @@ def create_app(
         analysis_id: str,
         deliverable_id: str,
         payload: UpdateDeliverableRequest,
+        current_user: UserPublic = Depends(get_current_user),
         repo: SQLiteRepository = Depends(get_repo),
     ) -> DeliverableItem:
         updated = repo.update_deliverable(
             analysis_id,
             deliverable_id,
+            user_id=current_user.id,
             title=payload.title,
             completed=payload.completed,
             notes=payload.notes,
@@ -323,11 +438,13 @@ def create_app(
     def delete_saved_deliverable(
         analysis_id: str,
         deliverable_id: str,
+        current_user: UserPublic = Depends(get_current_user),
         repo: SQLiteRepository = Depends(get_repo),
     ) -> DeleteResponse:
         deleted = repo.delete_deliverable(
             analysis_id,
             deliverable_id,
+            user_id=current_user.id,
             updated_at=utc_now_iso(),
         )
         if not deleted:
@@ -343,11 +460,13 @@ def create_app(
         analysis_id: str,
         requirement_id: str,
         payload: UpdateRequirementRequest,
+        current_user: UserPublic = Depends(get_current_user),
         repo: SQLiteRepository = Depends(get_repo),
     ) -> RequirementUpdateResponse:
         updated = repo.update_requirement(
             analysis_id,
             requirement_id,
+            user_id=current_user.id,
             classification=payload.classification,
             human_reviewed=payload.human_reviewed,
             review_note=payload.review_note,
@@ -371,11 +490,13 @@ def create_app(
         analysis_id: str,
         question_id: str,
         payload: UpdateQuestionRequest,
+        current_user: UserPublic = Depends(get_current_user),
         repo: SQLiteRepository = Depends(get_repo),
     ) -> ClarificationQuestion:
         updated = repo.update_question(
             analysis_id,
             question_id,
+            user_id=current_user.id,
             resolved=payload.resolved,
             updated_at=utc_now_iso(),
         )
@@ -386,9 +507,10 @@ def create_app(
     @app.delete("/api/analyses/{analysis_id}", response_model=DeleteResponse, tags=["SQLite Workspace"])
     def delete_saved_analysis(
         analysis_id: str,
+        current_user: UserPublic = Depends(get_current_user),
         repo: SQLiteRepository = Depends(get_repo),
     ) -> DeleteResponse:
-        deleted = repo.delete_analysis(analysis_id)
+        deleted = repo.delete_analysis(analysis_id, user_id=current_user.id)
         if not deleted:
             raise HTTPException(status_code=404, detail="Scoping session not found.")
         return DeleteResponse(deleted=True, id=analysis_id)

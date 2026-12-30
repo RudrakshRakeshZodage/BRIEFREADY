@@ -1,7 +1,10 @@
 """Pydantic v2 schemas for API requests, AI structured outputs, verification, risk radar, and SQLite records."""
 
+import re
 from typing import List, Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 Classification = Literal["CONFIRMED", "UNCLEAR", "MISSING"]
@@ -392,3 +395,65 @@ class HealthResponse(BaseModel):
     fallback_model: str
     database_connected: bool
     saved_analyses_count: int
+
+
+# --- Authentication & Private Session Models ---
+
+
+class UserRegisterRequest(BaseModel):
+    """Payload for POST /api/auth/register."""
+
+    full_name: str = Field(default="", max_length=120)
+    email: str = Field(..., min_length=5, max_length=254)
+    password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_and_validate_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("Please enter a valid email address.")
+        return cleaned
+
+    @field_validator("full_name")
+    @classmethod
+    def normalize_full_name(cls, value: str) -> str:
+        return " ".join(value.split()).strip()
+
+
+class UserLoginRequest(BaseModel):
+    """Payload for POST /api/auth/login."""
+
+    email: str = Field(..., min_length=5, max_length=254)
+    password: str = Field(..., min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("Please enter a valid email address.")
+        return cleaned
+
+
+class UserPublic(BaseModel):
+    """Safe public representation of a registered user."""
+
+    id: str
+    email: str
+    full_name: str = ""
+    created_at: str
+
+
+class AuthResponse(BaseModel):
+    """Response returned on successful login or registration."""
+
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    user: UserPublic
+
+
+class LogoutResponse(BaseModel):
+    """Response returned on POST /api/auth/logout."""
+
+    logged_out: bool

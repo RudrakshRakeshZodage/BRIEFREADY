@@ -76,10 +76,32 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    checkHealth()
-      .then((res) => setHealth(res))
-      .catch(() => setHealth({ status: 'offline', database_connected: false, groq_configured: false }));
-    refreshSavedSessions();
+    let cancelled = false;
+    let attempt = 0;
+
+    const pingHealth = async () => {
+      try {
+        const res = await checkHealth();
+        if (!cancelled) {
+          setHealth(res);
+          refreshSavedSessions();
+        }
+      } catch {
+        if (cancelled) return;
+        attempt += 1;
+        if (attempt <= 3) {
+          setHealth({ status: 'waking', database_connected: false, groq_configured: false });
+          setTimeout(pingHealth, 4000);
+        } else {
+          setHealth({ status: 'offline', database_connected: false, groq_configured: false });
+        }
+      }
+    };
+
+    pingHealth();
+    return () => {
+      cancelled = true;
+    };
   }, [refreshSavedSessions]);
 
   const scrollToWorkspace = () => {

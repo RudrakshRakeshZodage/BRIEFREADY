@@ -2,11 +2,18 @@ services:
   - type: web
     name: briefready-api
     runtime: python
+    plan: starter # Starter keeps the backend awake 24/7 and supports persistent SQLite disks
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
+    disk:
+      name: briefready-sqlite
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.13"
       - key: APP_ENV
         value: production
       - key: GROQ_API_KEY
@@ -16,8 +23,10 @@ services:
       - key: GROQ_FALLBACK_MODEL
         value: openai/gpt-oss-20b
       - key: SQLITE_DB_PATH
-        value: data/briefready.db
+        value: /var/data/briefready.db
       - key: CORS_ORIGINS
         value: https://your-vercel-domain.vercel.app
+      - key: CORS_ORIGIN_REGEX
+        value: https://.*\.vercel\.app
       - key: RATE_LIMIT_RPM
         value: "12"

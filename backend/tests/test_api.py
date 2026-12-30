@@ -177,6 +177,13 @@ def _make_client(tmp_path: Path, mode: str = "ok", rate_limit_rpm: int = 20) -> 
 
 def test_health_and_validation(tmp_path: Path):
     client = _make_client(tmp_path)
+    root_resp = client.get("/")
+    assert root_resp.status_code == 200
+    assert root_resp.json()["status"] == "ok"
+
+    head_resp = client.head("/api/health")
+    assert head_resp.status_code == 200
+
     resp = client.get("/api/health")
     assert resp.status_code == 200
     data = resp.json()

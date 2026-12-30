@@ -14,14 +14,35 @@ export class ApiError extends Error {
 }
 
 async function request(path, options = {}) {
-  const response = await fetch(buildUrl(path), {
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      ...(options.headers || {}),
-    },
-    ...options,
-  });
+  const controller = new AbortController();
+  const timeoutMs = options.timeoutMs ?? 45000;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  let response;
+  try {
+    response = await fetch(buildUrl(path), {
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        ...(options.headers || {}),
+      },
+      signal: controller.signal,
+      ...options,
+    });
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new ApiError(
+        'Request timed out while waiting for the backend API. If the Render service was waking up, please try again.',
+        504
+      );
+    }
+    throw new ApiError(
+      'Unable to reach the backend API. Please verify the backend service is running.',
+      0
+    );
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!response.ok) {
     let detail = `Request failed with status ${response.status}.`;

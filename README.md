@@ -116,3 +116,11 @@ Open `http://localhost:5173`. Vite proxies `/api/*` requests to `http://127.0.0.
 - **API Key Isolation:** `GROQ_API_KEY` stays strictly in backend environment variables and is never bundled or sent to the browser.
 - **Local Workspace Control:** Scoping sessions are saved in local SQLite (`SQLITE_DB_PATH`) so brief edits and checklists persist, and users can uncheck saving (transient mode) or delete any session at any time.
 - **Input & Abuse Guards:** Enforces 10–15,000 character bounds, 64 KB body size cap, control-character sanitization, strict CORS origins, and per-IP sliding-window rate limiting.
+
+
+
+cd d:\Rudraksh\College\app\BRIEFREADY\frontend
+npm run dev -- --host 127.0.0.1 --port 5173
+
+cd d:\Rudraksh\College\app\BRIEFREADY\backend
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000

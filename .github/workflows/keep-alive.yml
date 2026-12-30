@@ -1,0 +1,17 @@
+name: Keep Render Backend Warm
+
+on:
+  schedule:
+    # Pings every 10 minutes to reduce idle spin-down when running on Render Free tier.
+    # Only runs if you define repository variable RENDER_HEALTH_URL in GitHub Settings -> Actions -> Variables.
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    if: ${{ vars.RENDER_HEALTH_URL != '' }}
+    steps:
+      - name: Ping backend /api/health
+        run: |
+          curl --fail --silent --show-error --max-time 30 "${{ vars.RENDER_HEALTH_URL }}"

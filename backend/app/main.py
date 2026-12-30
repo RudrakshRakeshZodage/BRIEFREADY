@@ -90,6 +90,7 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
+        allow_origin_regex=settings.cors_origin_regex or None,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "Accept"],
@@ -131,7 +132,19 @@ def create_app(
                 headers={"Retry-After": str(retry_after)},
             )
 
-    @app.get("/api/health", response_model=HealthResponse, tags=["System"])
+    @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+    def root_status() -> JSONResponse:
+        return JSONResponse(
+            content={
+                "service": settings.app_name,
+                "version": settings.app_version,
+                "status": "ok",
+                "health": "/api/health",
+                "docs": "/docs",
+            }
+        )
+
+    @app.api_route("/api/health", methods=["GET", "HEAD"], response_model=HealthResponse, tags=["System"])
     def health_check(
         request: Request,
         repo: SQLiteRepository = Depends(get_repo),

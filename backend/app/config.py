@@ -31,6 +31,7 @@ class Settings(BaseSettings):
         default="http://localhost:5173,http://127.0.0.1:5173",
         alias="CORS_ORIGINS",
     )
+    cors_origin_regex: str = Field(default="", alias="CORS_ORIGIN_REGEX")
 
     min_input_chars: int = Field(default=10, alias="MIN_INPUT_CHARS")
     max_input_chars: int = Field(default=15000, alias="MAX_INPUT_CHARS")

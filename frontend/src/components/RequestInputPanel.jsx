@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Bookmark, Loader2, Shield, Sparkles, Trash2 } from 'lucide-react';
+import { AlertTriangle, Loader2, Shield, Sparkles, Trash2 } from 'lucide-react';
 import { SAMPLE_REQUESTS } from '../data/sampleRequests';
 
 const MAX_CHARS = 15000;
@@ -20,8 +20,6 @@ export default function RequestInputPanel({
   inputRef,
   rawText,
   onChangeText,
-  saveToHistory,
-  onToggleSave,
   redactPii,
   onToggleRedactPii,
   onSelectSample,
@@ -195,34 +193,19 @@ export default function RequestInputPanel({
         )}
       </button>
 
-      {/* Subtle Toggles + Privacy Note */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#787C85]">
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={saveToHistory}
-              onChange={(e) => onToggleSave(e.target.checked)}
-              disabled={isAnalyzing}
-              className="h-3.5 w-3.5 rounded border-[#D4CEC2] bg-white text-[#AC8E4C] focus:ring-[#AC8E4C]/30"
-            />
-            <Bookmark className="h-3 w-3 text-[#AC8E4C]" aria-hidden="true" />
-            <span>Save to SQLite</span>
-          </label>
-
-          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={redactPii}
-              onChange={(e) => onToggleRedactPii(e.target.checked)}
-              disabled={isAnalyzing}
-              className="h-3.5 w-3.5 rounded border-[#D4CEC2] bg-white text-[#AC8E4C] focus:ring-[#AC8E4C]/30"
-            />
-            <Shield className="h-3 w-3 text-[#787C85]" />
-            <span>Mask PII</span>
-          </label>
-        </div>
-        <span>Processed via Groq API</span>
+      {/* Privacy Toggle */}
+      <div className="mt-3 flex items-center text-[11px] text-[#787C85]">
+        <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={redactPii}
+            onChange={(e) => onToggleRedactPii(e.target.checked)}
+            disabled={isAnalyzing}
+            className="h-3.5 w-3.5 rounded border-[#D4CEC2] bg-white text-[#AC8E4C] focus:ring-[#AC8E4C]/30"
+          />
+          <Shield className="h-3 w-3 text-[#AC8E4C]" aria-hidden="true" />
+          <span>Mask PII</span>
+        </label>
       </div>
     </div>
   );

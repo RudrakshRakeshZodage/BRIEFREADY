@@ -612,8 +612,6 @@ export default function App() {
                   setRawText(val);
                   if (error) setError('');
                 }}
-                saveToHistory={saveToHistory}
-                onToggleSave={setSaveToHistory}
                 redactPii={redactPii}
                 onToggleRedactPii={setRedactPii}
                 onSelectSample={(sampleText) => {

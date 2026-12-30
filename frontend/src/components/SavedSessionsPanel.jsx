@@ -138,7 +138,7 @@ export default function SavedSessionsPanel({
               </p>
               <p className="mt-1 text-xs leading-relaxed text-[#575B63]">
                 {sessions.length === 0
-                  ? 'Analyse a client request with "Save to SQLite" enabled to store it privately here.'
+                  ? 'Analyse a client request to store your project brief privately here.'
                   : 'Try another search keyword to locate your saved brief.'}
               </p>
             </div>

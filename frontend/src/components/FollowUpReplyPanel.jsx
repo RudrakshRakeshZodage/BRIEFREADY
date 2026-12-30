@@ -67,7 +67,7 @@ export default function FollowUpReplyPanel({
         <div className="border-t border-[#E6E1D6] bg-[#FAF9F6] px-5 py-4 space-y-3 animate-fade-in-up">
           {!canUseFollowUp ? (
             <p className="text-xs text-amber-700">
-              Enable &ldquo;Save to SQLite&rdquo; when running an analysis to use follow-up updates.
+              Save an analysis session first to attach follow-up client replies.
             </p>
           ) : (
             <>

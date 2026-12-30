@@ -45,6 +45,9 @@ export default function Navbar({
               <a href="#dashboard" className="hover:text-[#192231] transition-colors">
                 Dashboard
               </a>
+              <a href="#how-it-works" className="hover:text-[#192231] transition-colors">
+                How It Works
+              </a>
               <button
                 type="button"
                 onClick={onOpenSaved}
@@ -158,6 +161,13 @@ export default function Navbar({
                 className="block rounded-lg px-3 py-2 text-sm font-medium text-[#192231] hover:bg-[#F4F2ED]"
               >
                 Dashboard
+              </a>
+              <a
+                href="#how-it-works"
+                onClick={() => setMobileOpen(false)}
+                className="block rounded-lg px-3 py-2 text-sm font-medium text-[#192231] hover:bg-[#F4F2ED]"
+              >
+                How It Works
               </a>
               <button
                 type="button"

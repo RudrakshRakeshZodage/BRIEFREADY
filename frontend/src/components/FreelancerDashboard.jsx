@@ -1,6 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Bookmark, Check, CheckCircle2, Clock, FolderKanban, Pencil, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { ArrowRight, ArrowUpDown, ArrowUpRight, Bookmark, Check, CheckCircle2, Clock, FolderKanban, Pencil, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { EmptyProjectsIllustration } from './BrandGraphics';
+import EditorialDropdown from './EditorialDropdown';
+
+const STATUS_OPTIONS = [
+  { value: 'ALL', label: 'All Statuses' },
+  { value: 'CLARIFICATION', label: 'Awaiting Clarification' },
+  { value: 'READY', label: 'Brief Ready' },
+];
+
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Newest First' },
+  { value: 'oldest', label: 'Oldest First' },
+  { value: 'title', label: 'Name (A–Z)' },
+];
 
 export default function FreelancerDashboard({
   userId = 'anon',
@@ -79,7 +92,7 @@ export default function FreelancerDashboard({
 
   return (
     <section id="dashboard" className="no-print glass-panel rounded-2xl p-5 sm:p-6 space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2 className="font-serif text-lg font-bold text-[#192231] flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#AC8E4C]/30 bg-[#FAF6EC] text-[#AC8E4C]">
@@ -94,40 +107,36 @@ export default function FreelancerDashboard({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="relative flex-1 sm:flex-initial">
             <Search className="h-3.5 w-3.5 text-[#5e636b] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search projects..."
-              className="glass-input rounded-lg pl-8 pr-3 py-1.5 text-xs w-44 sm:w-52"
+              className="glass-input rounded-xl pl-8 pr-3 py-1.5 text-xs w-full sm:w-44 md:w-48"
             />
           </div>
-          <div className="inline-flex items-center gap-1.5 glass-input rounded-lg px-2.5 py-1.5">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[#AC8E4C]" aria-hidden="true" />
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-transparent text-xs text-[#192231] focus:outline-none"
-              aria-label="Filter projects by status"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="CLARIFICATION">Awaiting Clarification</option>
-              <option value="READY">Brief Ready</option>
-            </select>
-          </div>
-          <select
+
+          <EditorialDropdown
+            value={statusFilter}
+            options={STATUS_OPTIONS}
+            onChange={setStatusFilter}
+            icon={SlidersHorizontal}
+            ariaLabel="Filter projects by status"
+            menuMinWidth="min-w-[196px]"
+          />
+
+          <EditorialDropdown
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            className="glass-input rounded-lg px-2.5 py-1.5 text-xs"
-            aria-label="Sort projects"
-          >
-            <option value="newest">Newest First</option>
-            <option value="oldest">Oldest First</option>
-            <option value="title">Name (A–Z)</option>
-          </select>
+            options={SORT_OPTIONS}
+            onChange={setSortBy}
+            icon={ArrowUpDown}
+            ariaLabel="Sort projects"
+            align="right"
+            menuMinWidth="min-w-[164px]"
+          />
         </div>
       </div>
 

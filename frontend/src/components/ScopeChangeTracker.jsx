@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
 import { GitCompare, Plus, Trash2 } from 'lucide-react';
+import EditorialDropdown from './EditorialDropdown';
+
+const DECISION_OPTIONS = [
+  { value: 'Needs Discussion', label: 'Needs Discussion' },
+  { value: 'Accepted', label: 'Accepted' },
+  { value: 'Rejected', label: 'Rejected' },
+];
 
 function classifyChange(text, brief) {
   const lower = text.toLowerCase();
@@ -125,17 +132,17 @@ export default function ScopeChangeTracker({ analysisId, brief }) {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <select
+                  <EditorialDropdown
                     value={item.decision}
-                    onChange={(e) => updateDecision(item.id, e.target.value)}
-                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                    options={DECISION_OPTIONS}
+                    onChange={(val) => updateDecision(item.id, val)}
+                    ariaLabel="Scope change decision"
+                    align="right"
+                    menuMinWidth="min-w-[168px]"
+                    buttonClassName={`!font-semibold ${
                       STATUS_BADGES[item.decision] || STATUS_BADGES['Needs Discussion']
                     }`}
-                  >
-                    <option value="Needs Discussion">Needs Discussion</option>
-                    <option value="Accepted">Accepted</option>
-                    <option value="Rejected">Rejected</option>
-                  </select>
+                  />
                   <button
                     type="button"
                     onClick={() => removeChange(item.id)}

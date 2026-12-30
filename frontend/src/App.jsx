@@ -37,6 +37,7 @@ import CostEstimator from './components/CostEstimator';
 import DeliverablesChecklist from './components/DeliverablesChecklist';
 import FollowUpReplyPanel from './components/FollowUpReplyPanel';
 import FreelancerDashboard from './components/FreelancerDashboard';
+import HowItWorksSection from './components/HowItWorksSection';
 import LandingHero from './components/LandingHero';
 import Navbar from './components/Navbar';
 import ProjectBriefEditor from './components/ProjectBriefEditor';
@@ -568,7 +569,8 @@ export default function App() {
           }
         />
       ) : (
-        <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+        <>
+          <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
           {/* Authenticated Private Workspace & Intake */}
           <section className="grid items-center gap-8 lg:grid-cols-12">
             <div className="lg:col-span-5 space-y-4">
@@ -863,7 +865,13 @@ export default function App() {
             )}
           </div>
           )}
-        </main>
+          </main>
+
+          <HowItWorksSection
+            isAuthenticated
+            onTryExample={handleLoadRestaurantSample}
+          />
+        </>
       )}
 
       <footer className="no-print border-t border-[#E6E1D6] bg-white/85 py-6 mt-12">
@@ -880,6 +888,7 @@ export default function App() {
       {authUser && (
         <SavedSessionsPanel
           isOpen={isSavedDrawerOpen}
+          userId={authUser.id}
           sessions={savedSessions}
           activeId={analysis?.id}
           isLoading={isLoadingSessions}
